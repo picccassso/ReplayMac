@@ -753,7 +753,6 @@ private struct StatusBadgeView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: state.saveStatus)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: state.isRecording)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: state.isSessionRecording)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: state.bufferedSeconds)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: state.isMicrophoneMuted)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: state.isSystemAudioMuted)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isStaticIconActive)

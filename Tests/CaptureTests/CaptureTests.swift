@@ -139,16 +139,61 @@ final class CaptureHealthTests: XCTestCase {
         ))
     }
 
-    func testRecentVideoSampleKeepsCaptureHealthy() {
+    func testStaticScreenAfterInitialVideoFrameDoesNotTriggerWatchdog() {
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+
+        // ScreenCaptureKit stops emitting .screen callbacks when a display is
+        // visually still; once an initial frame has arrived, long quiet periods
+        // must never trigger capture recovery.
+        XCTAssertFalse(CaptureHealth.isVideoStalled(
+            isCaptureRunning: true,
+            isSessionActive: true,
+            monitoringStartedAt: start,
+            lastVideoSampleDate: start.addingTimeInterval(0.05),
+            now: start.addingTimeInterval(3_600),
+            timeout: 15
+        ))
+    }
+
+    func testEmptyIncludeFilterDoesNotTriggerStartupWatchdog() {
         let start = Date(timeIntervalSinceReferenceDate: 1_000)
 
         XCTAssertFalse(CaptureHealth.isVideoStalled(
             isCaptureRunning: true,
             isSessionActive: true,
             monitoringStartedAt: start,
-            lastVideoSampleDate: start.addingTimeInterval(20),
-            now: start.addingTimeInterval(30),
+            lastVideoSampleDate: nil,
+            now: start.addingTimeInterval(60),
+            expectsInitialVideoFrames: false,
             timeout: 15
+        ))
+    }
+
+    func testCapturedDisplayOfflineDetection() {
+        XCTAssertFalse(CaptureHealth.isCapturedDisplayOffline(
+            isCaptureRunning: true,
+            isSessionActive: true,
+            capturedDisplayID: 2,
+            onlineDisplayIDs: [1, 2]
+        ))
+        XCTAssertTrue(CaptureHealth.isCapturedDisplayOffline(
+            isCaptureRunning: true,
+            isSessionActive: true,
+            capturedDisplayID: 2,
+            onlineDisplayIDs: [1]
+        ))
+        // Empty display list during sleep/wake transition must not false-trigger.
+        XCTAssertFalse(CaptureHealth.isCapturedDisplayOffline(
+            isCaptureRunning: true,
+            isSessionActive: true,
+            capturedDisplayID: 2,
+            onlineDisplayIDs: []
+        ))
+        XCTAssertFalse(CaptureHealth.isCapturedDisplayOffline(
+            isCaptureRunning: true,
+            isSessionActive: false,
+            capturedDisplayID: 2,
+            onlineDisplayIDs: [1]
         ))
     }
 
@@ -309,28 +354,40 @@ final class CaptureHealthTests: XCTestCase {
         XCTAssertEqual(CaptureRecoveryPolicy.retryDelay(completedAttempts: 4), 10)
     }
 
-    func testRecoveryRequiresRecentVideoBeforeReportingSuccess() {
-        let now = Date(timeIntervalSinceReferenceDate: 2_000)
+    func testRecoveryRequiresVideoFromCurrentRestartAndAllowsStaticScreen() {
+        let restartStartedAt = Date(timeIntervalSinceReferenceDate: 2_000)
 
+        // Initial frame arrived right after restart, then screen stayed still
+        // through the 5s validation sleep -> still healthy.
         XCTAssertTrue(CaptureRecoveryPolicy.isStableRestart(
             isCaptureRunning: true,
-            lastVideoSampleDate: now.addingTimeInterval(-1),
-            now: now
+            restartStartedAt: restartStartedAt,
+            lastVideoSampleDate: restartStartedAt.addingTimeInterval(0.03)
         ))
+        // No video frame ever arrived -> unhealthy.
         XCTAssertFalse(CaptureRecoveryPolicy.isStableRestart(
             isCaptureRunning: true,
-            lastVideoSampleDate: nil,
-            now: now
+            restartStartedAt: restartStartedAt,
+            lastVideoSampleDate: nil
         ))
+        // Capture stopped before validation completed -> unhealthy.
         XCTAssertFalse(CaptureRecoveryPolicy.isStableRestart(
             isCaptureRunning: false,
-            lastVideoSampleDate: now,
-            now: now
+            restartStartedAt: restartStartedAt,
+            lastVideoSampleDate: restartStartedAt.addingTimeInterval(1)
         ))
+        // Stale frame from before this restart attempt -> unhealthy.
         XCTAssertFalse(CaptureRecoveryPolicy.isStableRestart(
             isCaptureRunning: true,
-            lastVideoSampleDate: now.addingTimeInterval(-6),
-            now: now
+            restartStartedAt: restartStartedAt,
+            lastVideoSampleDate: restartStartedAt.addingTimeInterval(-1)
+        ))
+        // Empty include-only filter waiting for an app to open -> healthy while running.
+        XCTAssertTrue(CaptureRecoveryPolicy.isStableRestart(
+            isCaptureRunning: true,
+            restartStartedAt: restartStartedAt,
+            lastVideoSampleDate: nil,
+            expectsInitialVideoFrames: false
         ))
     }
 

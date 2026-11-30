@@ -64,6 +64,10 @@ public actor CaptureManager {
     public private(set) var isUsingFallbackDisplay: Bool = false
     public private(set) var isUsingFallbackDisplay1: Bool = false
     public private(set) var isUsingFallbackDisplay2: Bool = false
+    /// False only when an include-only video filter currently matches zero
+    /// running applications (e.g. Selected App mode before the app launches, or
+    /// Active App mode on an empty desktop).
+    public private(set) var expectsInitialVideoFrames: Bool = true
 
     private var isDualMode = false
     private var hasAudioStreamOutput = false
@@ -311,6 +315,7 @@ public actor CaptureManager {
             guard generation == filterUpdateGeneration, isDualMode else { return }
             self.dualFilter1 = built1.filter
             self.dualFilter2 = built2.filter
+            self.expectsInitialVideoFrames = built1.expectsVideoFrames
             if config.mode == .activeApp {
                 self.lastActiveAppByDisplay[displayID1] = built1.resolvedActiveApp
                 self.lastActiveAppByDisplay[displayID2] = built2.resolvedActiveApp
@@ -343,6 +348,7 @@ public actor CaptureManager {
 
             guard generation == filterUpdateGeneration, !isDualMode else { return }
             self.currentFilter = built.filter
+            self.expectsInitialVideoFrames = built.expectsVideoFrames
             if config.mode == .activeApp {
                 self.lastActiveAppByDisplay[displayID] = built.resolvedActiveApp
             }
@@ -638,6 +644,7 @@ public actor CaptureManager {
         self.stream = newStream
         self.capturedDisplayID = displayID
         self.isUsingFallbackDisplay = usingFallback
+        self.expectsInitialVideoFrames = builtFilter.expectsVideoFrames
 
         return CaptureConfig(
             width: captureWidth,
@@ -794,6 +801,7 @@ public actor CaptureManager {
         self.capturedDisplayID2 = displayID2
         self.isUsingFallbackDisplay1 = usingFallback1
         self.isUsingFallbackDisplay2 = usingFallback2
+        self.expectsInitialVideoFrames = built1.expectsVideoFrames
 
         return (
             config1: CaptureConfig(
@@ -860,6 +868,10 @@ public actor CaptureManager {
         isUsingFallbackDisplay = false
         isUsingFallbackDisplay1 = false
         isUsingFallbackDisplay2 = false
+        expectsInitialVideoFrames = true
+        delegate.resetStats()
+        delegate1.resetStats()
+        delegate2.resetStats()
     }
 
     // MARK: - Stream stopped handler

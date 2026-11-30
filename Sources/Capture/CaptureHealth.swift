@@ -1,20 +1,57 @@
+import CoreGraphics
 import Foundation
 
 public enum CaptureHealth {
+    /// True when a newly started stream has not delivered even a single video
+    /// callback within `timeout`.
+    ///
+    /// ScreenCaptureKit is damage-driven: once a stream has delivered its
+    /// initial frame(s), macOS stops invoking the `.screen` callback whenever
+    /// the captured display is visually still (while keeping the stream alive
+    /// and continuing to deliver audio). Treating an aging `lastVideoSampleDate`
+    /// as a stall therefore tears down healthy recordings on static displays.
+    ///
+    /// Mid-session terminations (system stop, permission revocation, display
+    /// disconnect, daemon crash) are handled by `SCStreamDelegate`, display
+    /// reconfiguration observers, and workspace sleep/session observers; this
+    /// watchdog exists specifically to catch streams that start silently wedged
+    /// (for example immediately after wake) and never deliver a first frame.
     public static func isVideoStalled(
         isCaptureRunning: Bool,
         isSessionActive: Bool,
         monitoringStartedAt: Date,
         lastVideoSampleDate: Date?,
         now: Date,
+        expectsInitialVideoFrames: Bool = true,
         timeout: TimeInterval = 15
     ) -> Bool {
-        guard isCaptureRunning, isSessionActive, timeout > 0 else {
+        guard isCaptureRunning, isSessionActive, expectsInitialVideoFrames, timeout > 0 else {
+            return false
+        }
+        guard lastVideoSampleDate == nil else {
             return false
         }
 
-        let referenceDate = lastVideoSampleDate ?? monitoringStartedAt
-        return now.timeIntervalSince(referenceDate) >= timeout
+        return now.timeIntervalSince(monitoringStartedAt) >= timeout
+    }
+
+    /// True when the captured display has vanished from the online display list.
+    ///
+    /// Complements `didChangeScreenParametersNotification` and
+    /// `SCStreamDelegate.stream(_:didStopWithError:)` as a zero-false-positive
+    /// mid-session liveness check that never misfires on a static screen.
+    public static func isCapturedDisplayOffline(
+        isCaptureRunning: Bool,
+        isSessionActive: Bool,
+        capturedDisplayID: CGDirectDisplayID?,
+        onlineDisplayIDs: [CGDirectDisplayID]
+    ) -> Bool {
+        guard isCaptureRunning, isSessionActive,
+              let capturedDisplayID,
+              !onlineDisplayIDs.isEmpty else {
+            return false
+        }
+        return !onlineDisplayIDs.contains(capturedDisplayID)
     }
 
     /// True when a capture-side audio track has gone quiet for `timeout`.
@@ -88,17 +125,30 @@ public enum CaptureRecoveryPolicy {
         return min(2 * pow(2, Double(attempt)), 10)
     }
 
+    /// True when a recovered capture session stayed running through its settle
+    /// window and proved video delivery for this attempt.
+    ///
+    /// ScreenCaptureKit only emits `.screen` callbacks when display pixels
+    /// change, so a static desktop after wake may deliver only its initial
+    /// frame(s) right as the stream starts and then remain silent for the
+    /// entire settle window. Requiring a frame since `restartStartedAt`
+    /// (rather than within the last few seconds) validates liveness without
+    /// falsely failing recovery on a still screen.
     public static func isStableRestart(
         isCaptureRunning: Bool,
+        restartStartedAt: Date,
         lastVideoSampleDate: Date?,
-        now: Date,
-        maximumSampleAge: TimeInterval = 5
+        expectsInitialVideoFrames: Bool = true
     ) -> Bool {
-        guard isCaptureRunning,
-              maximumSampleAge > 0,
-              let lastVideoSampleDate else {
+        guard isCaptureRunning else {
             return false
         }
-        return now.timeIntervalSince(lastVideoSampleDate) <= maximumSampleAge
+        guard expectsInitialVideoFrames else {
+            return true
+        }
+        guard let lastVideoSampleDate else {
+            return false
+        }
+        return lastVideoSampleDate >= restartStartedAt
     }
 }

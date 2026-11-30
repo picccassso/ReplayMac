@@ -825,6 +825,7 @@ extension AppDelegate {
             if self.isCaptureRunning {
                 await self.stopCapturePipelineAsync(preserveResumeIntent: true)
             }
+            let restartStartedAt = Date()
             await self.startCapturePipelineAsync(
                 userInitiated: false,
                 showFailureNotification: false,
@@ -844,11 +845,13 @@ extension AppDelegate {
             let stats = self.isDualMode
                 ? self.captureManager.captureStats1()
                 : self.captureManager.captureStats()
+            let expectsInitialVideoFrames = await self.captureManager.expectsInitialVideoFrames
             let now = Date()
             let isStable = CaptureRecoveryPolicy.isStableRestart(
                 isCaptureRunning: self.isCaptureRunning,
+                restartStartedAt: restartStartedAt,
                 lastVideoSampleDate: stats.lastVideoSampleDate,
-                now: now
+                expectsInitialVideoFrames: expectsInitialVideoFrames
             )
 
             if isStable {

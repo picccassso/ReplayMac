@@ -462,7 +462,7 @@ public enum VideoContentFilterBuilder {
         activationKinds: [pid_t: AppActivationKind],
         config: VideoContentFilterConfig,
         lastActiveApp: VideoAppIdentity?
-    ) -> (filter: SCContentFilter, resolvedActiveApp: VideoAppIdentity?) {
+    ) -> (filter: SCContentFilter, resolvedActiveApp: VideoAppIdentity?, expectsVideoFrames: Bool) {
         let appSnapshots = content.applications.map { app in
             CapturableAppSnapshot(
                 pid: app.processID,
@@ -493,7 +493,7 @@ public enum VideoContentFilterBuilder {
         case .fullDisplay:
             let filter = SCContentFilter(display: display, excludingApplications: [], exceptingWindows: [])
             filter.includeMenuBar = true
-            return (filter, nil)
+            return (filter, nil, true)
 
         case .exclude(let excludedPIDs, let excludedWindowIDs, let includeMenuBar):
             let excludedApps = content.applications.filter { excludedPIDs.contains($0.processID) }
@@ -504,7 +504,7 @@ public enum VideoContentFilterBuilder {
                 exceptingWindows: exceptingWindows
             )
             filter.includeMenuBar = includeMenuBar
-            return (filter, nil)
+            return (filter, nil, true)
 
         case .include(let includedPIDs, let resolvedActiveApp):
             let includedApps = content.applications.filter { includedPIDs.contains($0.processID) }
@@ -514,7 +514,7 @@ public enum VideoContentFilterBuilder {
                 exceptingWindows: []
             )
             filter.includeMenuBar = false
-            return (filter, resolvedActiveApp)
+            return (filter, resolvedActiveApp, !includedApps.isEmpty)
         }
     }
 }

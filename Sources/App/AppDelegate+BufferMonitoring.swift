@@ -58,6 +58,7 @@ extension AppDelegate {
         monitoringTask?.cancel()
         monitoringTask = Task {
             var tick = 0
+            var consecutiveOfflineDisplayTicks = 0
             let monitoringStartedAt = Date()
             while !Task.isCancelled {
                 do {
@@ -71,21 +72,73 @@ extension AppDelegate {
                 let captureStats = self.isDualMode
                     ? self.captureManager.captureStats1()
                     : self.captureManager.captureStats()
+                let isSessionActive = self.isWorkspaceSessionActive && self.areScreensAwake
                 let now = Date()
-                if CaptureHealth.isVideoStalled(
-                    isCaptureRunning: self.isCaptureRunning,
-                    isSessionActive: self.isWorkspaceSessionActive && self.areScreensAwake,
-                    monitoringStartedAt: monitoringStartedAt,
-                    lastVideoSampleDate: captureStats.lastVideoSampleDate,
-                    now: now
-                ) {
-                    self.beginRecoverableCaptureInterruption(reason: "capture watchdog")
-                    break
+                if captureStats.lastVideoSampleDate == nil {
+                    let expectsInitialVideoFrames = await self.captureManager.expectsInitialVideoFrames
+                    guard !Task.isCancelled, self.isCaptureRunning else { break }
+                    if CaptureHealth.isVideoStalled(
+                        isCaptureRunning: self.isCaptureRunning,
+                        isSessionActive: isSessionActive,
+                        monitoringStartedAt: monitoringStartedAt,
+                        lastVideoSampleDate: captureStats.lastVideoSampleDate,
+                        now: now,
+                        expectsInitialVideoFrames: expectsInitialVideoFrames
+                    ) {
+                        let elapsed = now.timeIntervalSince(monitoringStartedAt)
+                        bufferMonitorLogger.warning(
+                            "Capture startup watchdog triggered after \(elapsed, format: .fixed(precision: 1))s without an initial video sample (videoSamples=\(captureStats.videoSampleCount, privacy: .public), audioSamples=\(captureStats.audioSampleCount, privacy: .public))."
+                        )
+                        self.beginRecoverableCaptureInterruption(reason: "capture watchdog")
+                        break
+                    }
+                }
+
+                let onlineDisplayIDs = DisplayIdentity.onlineDisplayIDs()
+                let capturedDisplayOffline: Bool
+                if !onlineDisplayIDs.isEmpty {
+                    if self.isDualMode {
+                        let displayID1 = await self.captureManager.capturedDisplayID1
+                        let displayID2 = await self.captureManager.capturedDisplayID2
+                        guard !Task.isCancelled, self.isCaptureRunning else { break }
+                        capturedDisplayOffline =
+                            CaptureHealth.isCapturedDisplayOffline(
+                                isCaptureRunning: self.isCaptureRunning,
+                                isSessionActive: isSessionActive,
+                                capturedDisplayID: displayID1,
+                                onlineDisplayIDs: onlineDisplayIDs
+                            )
+                            || CaptureHealth.isCapturedDisplayOffline(
+                                isCaptureRunning: self.isCaptureRunning,
+                                isSessionActive: isSessionActive,
+                                capturedDisplayID: displayID2,
+                                onlineDisplayIDs: onlineDisplayIDs
+                            )
+                    } else {
+                        let displayID = await self.captureManager.capturedDisplayID
+                        guard !Task.isCancelled, self.isCaptureRunning else { break }
+                        capturedDisplayOffline = CaptureHealth.isCapturedDisplayOffline(
+                            isCaptureRunning: self.isCaptureRunning,
+                            isSessionActive: isSessionActive,
+                            capturedDisplayID: displayID,
+                            onlineDisplayIDs: onlineDisplayIDs
+                        )
+                    }
+                } else {
+                    capturedDisplayOffline = false
+                }
+                if capturedDisplayOffline {
+                    consecutiveOfflineDisplayTicks += 1
+                    if consecutiveOfflineDisplayTicks >= 2 {
+                        bufferMonitorLogger.warning("Captured display is no longer online; triggering capture recovery.")
+                        self.beginRecoverableCaptureInterruption(reason: "captured display went offline")
+                        break
+                    }
+                } else {
+                    consecutiveOfflineDisplayTicks = 0
                 }
 
                 self.applyEffectiveAudioVolumes()
-
-                let isSessionActive = self.isWorkspaceSessionActive && self.areScreensAwake
 
                 // A microphone that dies without posting a configuration change
                 // — the engine wedging on a device that went away mid-call —
