@@ -120,7 +120,7 @@ extension SettingsView {
                             .tint(AppTheme.accent)
                     }
 
-                    Label("The thumbnail appears in the bottom-left corner after replay saves, with Trim, Copy, and Show in Finder. It never takes focus from your game. You can also show it any time with the Edit last clip hotkey.", systemImage: "info.circle")
+                    Label("The thumbnail appears in the bottom-left corner after replay saves and clip exports, with Trim, Copy, and Show in Finder. It never takes focus from your game. You can also show it any time with the Edit last clip hotkey.", systemImage: "info.circle")
                         .foregroundStyle(AppTheme.textSecondary)
                         .font(.system(size: 12, design: .rounded))
                 }

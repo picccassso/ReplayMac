@@ -13,7 +13,11 @@ public enum ClipExportOrigin: Equatable, Sendable {
 public final class ClipExportCoordinator: ObservableObject {
     public static let defaultAutoDismissDelay: Duration = .seconds(6)
     public static let defaultHoverResumeDelay: Duration = .seconds(2.5)
+    public static let defaultCopiedFeedbackDelay: Duration = .seconds(2)
     static let mainWindowPauseSource = "mainWindow"
+
+    /// Called on the main actor when an export finishes and writes a file.
+    public var onExportCompleted: ((URL) -> Void)?
 
     static func editorPauseSource(for url: URL) -> String {
         "trimEditor:\(ExternalVideoOpenPolicy.canonicalURL(for: url).path)"
@@ -31,20 +35,28 @@ public final class ClipExportCoordinator: ObservableObject {
     /// when the main window is closed.
     @Published public private(set) var resultSourceURL: URL?
     @Published public private(set) var resultOrigin: ClipExportOrigin?
+    @Published public private(set) var didCopyCompletedFile = false
     private let autoDismissDelay: Duration
     private let hoverResumeDelay: Duration
+    private let copiedFeedbackDelay: Duration
+    private let copyToPasteboard: @MainActor (URL) -> Bool
     private var job: Task<Void, Never>?
     private var progressTask: Task<Void, Never>?
     private var autoDismissTask: Task<Void, Never>?
+    private var copiedFeedbackTask: Task<Void, Never>?
     private var autoDismissPauseSources: Set<String> = []
     private var resultID = UUID()
     private var session: AVAssetExportSession?
     private var customExporter: TrimVideoTranscoder?
 
     public init(autoDismissDelay: Duration = ClipExportCoordinator.defaultAutoDismissDelay,
-                hoverResumeDelay: Duration = ClipExportCoordinator.defaultHoverResumeDelay) {
+                hoverResumeDelay: Duration = ClipExportCoordinator.defaultHoverResumeDelay,
+                copiedFeedbackDelay: Duration = ClipExportCoordinator.defaultCopiedFeedbackDelay,
+                copyToPasteboard: @escaping @MainActor (URL) -> Bool = StatusItemController.copyToPasteboard) {
         self.autoDismissDelay = autoDismissDelay
         self.hoverResumeDelay = hoverResumeDelay
+        self.copiedFeedbackDelay = copiedFeedbackDelay
+        self.copyToPasteboard = copyToPasteboard
     }
 
     @discardableResult
@@ -53,6 +65,7 @@ public final class ClipExportCoordinator: ObservableObject {
         guard !isBusy else { return false }
         let canonicalSource = ExternalVideoOpenPolicy.canonicalURL(for: source)
         cancelAutoDismiss()
+        clearCopiedFeedback()
         resultID = UUID()
         sourceURL = canonicalSource
         self.title = title
@@ -84,6 +97,7 @@ public final class ClipExportCoordinator: ObservableObject {
                     resultID = UUID()
                     scheduleAutoDismiss(after: autoDismissDelay)
                     NotificationCenter.default.post(name: .replayCapLibraryShouldReload, object: nil)
+                    onExportCompleted?(url)
                 }
             } catch is CancellationError {
                 self.title = "Export cancelled"
@@ -147,15 +161,44 @@ public final class ClipExportCoordinator: ObservableObject {
         }
     }
 
+    @discardableResult
+    public func copyCompletedFile() -> Bool {
+        guard let url = completedURL, copyToPasteboard(url) else { return false }
+        copiedFeedbackTask?.cancel()
+        didCopyCompletedFile = true
+        let expectedID = resultID
+        let delay = copiedFeedbackDelay
+        copiedFeedbackTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: delay)
+            } catch {
+                return
+            }
+            guard let self,
+                  !Task.isCancelled,
+                  self.resultID == expectedID else { return }
+            self.didCopyCompletedFile = false
+            self.copiedFeedbackTask = nil
+        }
+        return true
+    }
+
     func dismissResult() {
         guard !isBusy else { return }
         cancelAutoDismiss()
+        clearCopiedFeedback()
         resultID = UUID()
         completedURL = nil
         errorMessage = nil
         resultSourceURL = nil
         resultOrigin = nil
         title = ""
+    }
+
+    private func clearCopiedFeedback() {
+        copiedFeedbackTask?.cancel()
+        copiedFeedbackTask = nil
+        didCopyCompletedFile = false
     }
 
     private func cancelAutoDismiss() {

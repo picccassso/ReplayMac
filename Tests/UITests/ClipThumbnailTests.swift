@@ -1,3 +1,5 @@
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 @testable import UI
 
@@ -49,5 +51,68 @@ final class ClipThumbnailTests: XCTestCase {
 
         XCTAssertEqual(controller.resolveLastClipURL()?.standardizedFileURL, clip.standardizedFileURL)
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), "unchanged")
+    }
+
+    func testSavedClipCardModelDistinguishesVideoAndGIFAndLoadsGIFPoster() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let mp4URL = tempDir.appendingPathComponent("clip_Trimmed.mp4")
+        XCTAssertFalse(SavedClipCardModel.isGIF(mp4URL))
+
+        let gifURL = tempDir.appendingPathComponent("clip_Trimmed.GIF")
+        XCTAssertTrue(SavedClipCardModel.isGIF(gifURL))
+        try writeMinimalGIF(to: gifURL)
+
+        let model = SavedClipCardModel()
+        model.load(mp4URL)
+        XCTAssertFalse(model.isGIF)
+        XCTAssertTrue(model.canTrim)
+
+        model.load(gifURL)
+        XCTAssertTrue(model.isGIF)
+        XCTAssertFalse(model.canTrim)
+        XCTAssertEqual(model.badgeText, "GIF")
+        XCTAssertNil(model.duration)
+
+        let deadline = ContinuousClock().now.advanced(by: .seconds(2))
+        while model.poster == nil && ContinuousClock().now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertNotNil(model.poster)
+        XCTAssertNil(model.duration)
+
+        model.reset()
+        XCTAssertFalse(model.isGIF)
+        XCTAssertFalse(model.canTrim)
+        XCTAssertNil(model.badgeText)
+        XCTAssertNil(model.poster)
+    }
+
+    private func writeMinimalGIF(to url: URL) throws {
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        guard let context = CGContext(
+            data: nil,
+            width: 4,
+            height: 4,
+            bitsPerComponent: 8,
+            bytesPerRow: 16,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo
+        ) else {
+            XCTFail("Could not create graphics context")
+            return
+        }
+        context.setFillColor(CGColor(red: 0.2, green: 0.6, blue: 0.9, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        guard let cgImage = context.makeImage(),
+              let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, 1, nil) else {
+            XCTFail("Could not create GIF destination")
+            return
+        }
+        CGImageDestinationAddImage(destination, cgImage, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
     }
 }

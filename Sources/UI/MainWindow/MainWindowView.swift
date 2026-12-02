@@ -249,7 +249,7 @@ public struct MainWindowView: View {
                 GlassGroup(spacing: 8) {
                     exportStatus
                 }
-                .frame(maxWidth: 460, alignment: .trailing)
+                .frame(maxWidth: 540, alignment: .trailing)
                 .padding(.top, 12)
                 .padding(.horizontal, 16)
                 .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
@@ -303,6 +303,17 @@ public struct MainWindowView: View {
                         .truncationMode(.middle)
                 }
                 if let url = exports.completedURL {
+                    Button {
+                        exports.copyCompletedFile()
+                    } label: {
+                        Label(
+                            exports.didCopyCompletedFile ? "Copied" : "Copy",
+                            systemImage: exports.didCopyCompletedFile ? "checkmark" : "doc.on.doc"
+                        )
+                    }
+                    .fixedSize()
+                    .help("Copy exported file to clipboard")
+
                     Button("Show in Finder") {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                         exports.dismissResult()

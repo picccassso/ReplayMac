@@ -731,4 +731,103 @@ final class MainWindowStateTests: XCTestCase {
             wait(for: [expectation], timeout: 2.0)
         }
     }
+
+    @MainActor
+    func testExportCompletionCallbackFiresOnlyOnSuccessfulExport() async throws {
+        struct ExportFailure: LocalizedError { var errorDescription: String? { "Export failed" } }
+        let exports = ClipExportCoordinator(autoDismissDelay: .seconds(10), hoverResumeDelay: .seconds(10))
+        var completedURLs: [URL] = []
+        exports.onExportCompleted = { completedURLs.append($0) }
+
+        let source = URL(fileURLWithPath: "/private/tmp/source.mp4")
+        let output = URL(fileURLWithPath: "/private/tmp/source_Trimmed.mp4")
+
+        // Cancelled save panel returns nil — should not fire completion callback.
+        XCTAssertTrue(exports.start(source: source, title: "Exporting MP4", origin: .editor) { nil })
+        let nilFinished = await waitUntil { !exports.isBusy }
+        XCTAssertTrue(nilFinished)
+        XCTAssertTrue(completedURLs.isEmpty)
+
+        // Failed export — should not fire completion callback.
+        XCTAssertTrue(exports.start(source: source, title: "Exporting MP4", origin: .editor) { throw ExportFailure() })
+        let errorFinished = await waitUntil { !exports.isBusy }
+        XCTAssertTrue(errorFinished)
+        XCTAssertTrue(completedURLs.isEmpty)
+        exports.dismissResult()
+
+        // Cancelled task — should not fire completion callback.
+        XCTAssertTrue(exports.start(source: source, title: "Exporting MP4", origin: .editor) {
+            try await Task.sleep(for: .seconds(30))
+            return output
+        })
+        await exports.cancelAndWait()
+        XCTAssertTrue(completedURLs.isEmpty)
+
+        // Successful export — fires callback with the exported URL.
+        XCTAssertTrue(exports.start(source: source, title: "Exporting MP4", origin: .editor) { output })
+        let successFinished = await waitUntil { !exports.isBusy }
+        XCTAssertTrue(successFinished)
+        XCTAssertEqual(completedURLs, [output])
+        exports.dismissResult()
+    }
+
+    @MainActor
+    func testCopyCompletedFileShowsTemporaryFeedbackAndClearsOnDismissOrNewExport() async throws {
+        var copiedURLs: [URL] = []
+        var shouldSucceed = true
+        let exports = ClipExportCoordinator(
+            autoDismissDelay: .seconds(10),
+            hoverResumeDelay: .seconds(10),
+            copiedFeedbackDelay: .milliseconds(80),
+            copyToPasteboard: { url in
+                guard shouldSucceed else { return false }
+                copiedURLs.append(url)
+                return true
+            }
+        )
+
+        // No completed export yet.
+        XCTAssertFalse(exports.copyCompletedFile())
+        XCTAssertFalse(exports.didCopyCompletedFile)
+
+        let source = URL(fileURLWithPath: "/private/tmp/clip.mp4")
+        let exported = URL(fileURLWithPath: "/private/tmp/clip_Trimmed.mp4")
+        XCTAssertTrue(exports.start(source: source, title: "Exporting MP4", origin: .editor) { exported })
+        let finished = await waitUntil { !exports.isBusy }
+        XCTAssertTrue(finished)
+
+        // Failed pasteboard write does not flip feedback state.
+        shouldSucceed = false
+        XCTAssertFalse(exports.copyCompletedFile())
+        XCTAssertFalse(exports.didCopyCompletedFile)
+        XCTAssertTrue(copiedURLs.isEmpty)
+
+        // Successful copy shows feedback, keeps banner alive, then resets automatically.
+        shouldSucceed = true
+        XCTAssertTrue(exports.copyCompletedFile())
+        XCTAssertEqual(copiedURLs, [exported])
+        XCTAssertTrue(exports.didCopyCompletedFile)
+        XCTAssertEqual(exports.completedURL, exported)
+
+        let feedbackCleared = await waitUntil { !exports.didCopyCompletedFile }
+        XCTAssertTrue(feedbackCleared)
+        XCTAssertEqual(exports.completedURL, exported)
+
+        // Dismissing clears feedback immediately.
+        XCTAssertTrue(exports.copyCompletedFile())
+        XCTAssertTrue(exports.didCopyCompletedFile)
+        exports.dismissResult()
+        XCTAssertFalse(exports.didCopyCompletedFile)
+
+        // Starting a new export clears feedback immediately.
+        let secondExport = URL(fileURLWithPath: "/private/tmp/clip.gif")
+        XCTAssertTrue(exports.start(source: source, title: "Exporting GIF", origin: .editor) { secondExport })
+        let secondFinished = await waitUntil { !exports.isBusy }
+        XCTAssertTrue(secondFinished)
+        XCTAssertTrue(exports.copyCompletedFile())
+        XCTAssertTrue(exports.didCopyCompletedFile)
+        XCTAssertTrue(exports.start(source: source, title: "Exporting GIF", origin: .editor) { nil })
+        XCTAssertFalse(exports.didCopyCompletedFile)
+        await exports.cancelAndWait()
+    }
 }

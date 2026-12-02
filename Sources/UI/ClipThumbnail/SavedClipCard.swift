@@ -1,6 +1,11 @@
 import SwiftUI
 import AppKit
 @preconcurrency import AVFoundation
+import ImageIO
+
+private struct CardPosterBox: @unchecked Sendable {
+    let image: CGImage?
+}
 
 @MainActor
 final class SavedClipCardModel: ObservableObject {
@@ -11,6 +16,23 @@ final class SavedClipCardModel: ObservableObject {
     @Published var showsCopied = false
     private var loadTask: Task<Void, Never>?
 
+    static func isGIF(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == "gif"
+    }
+
+    var isGIF: Bool {
+        url.map(Self.isGIF) ?? false
+    }
+
+    var canTrim: Bool {
+        url != nil && !isGIF
+    }
+
+    var badgeText: String? {
+        if isGIF { return "GIF" }
+        return duration.map(MenuBarState.formattedDuration)
+    }
+
     func load(_ url: URL) {
         loadTask?.cancel()
         self.url = url
@@ -18,6 +40,18 @@ final class SavedClipCardModel: ObservableObject {
         duration = nil
         showsCopied = false
         loadTask = Task { [weak self] in
+            if Self.isGIF(url) {
+                let box = await Task.detached(priority: .userInitiated) {
+                    Self.loadGIFPoster(from: url)
+                }.value
+                guard !Task.isCancelled, let image = box.image else { return }
+                self?.poster = NSImage(cgImage: image, size: .zero)
+                return
+            }
+
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+
             let asset = AVURLAsset(url: url)
             let loaded = (try? await asset.load(.duration)).map(CMTimeGetSeconds) ?? 0
             let seconds = loaded.isFinite ? max(loaded, 0) : 0
@@ -32,6 +66,22 @@ final class SavedClipCardModel: ObservableObject {
             guard let image = try? await generator.image(at: time).image, !Task.isCancelled else { return }
             self?.poster = NSImage(cgImage: image, size: .zero)
         }
+    }
+
+    private nonisolated static func loadGIFPoster(from url: URL) -> CardPosterBox {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+            return CardPosterBox(image: nil)
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 520,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+        ]
+        let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            ?? CGImageSourceCreateImageAtIndex(source, 0, nil)
+        return CardPosterBox(image: image)
     }
 
     func reset() {
@@ -72,8 +122,8 @@ struct SavedClipCard: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if let duration = model.duration {
-                Text(MenuBarState.formattedDuration(duration))
+            if let badge = model.badgeText {
+                Text(badge)
                     .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
@@ -103,7 +153,7 @@ struct SavedClipCard: View {
         } else {
             ZStack {
                 AppTheme.backgroundSecondary
-                Image(systemName: "film")
+                Image(systemName: model.isGIF ? "photo.stack" : "film")
                     .font(.system(size: 28))
                     .foregroundStyle(AppTheme.textSecondary)
             }
@@ -121,7 +171,9 @@ struct SavedClipCard: View {
         } else if let url = model.url {
             VStack(spacing: 8) {
                 pillButton("Copy") { onCopy(url) }
-                pillButton("Trim") { onTrim(url) }
+                if model.canTrim {
+                    pillButton("Trim") { onTrim(url) }
+                }
             }
         }
     }

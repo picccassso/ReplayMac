@@ -313,11 +313,24 @@ struct ClipTrimView: View {
                 .accessibilityLabel("Dismiss export result")
             }
             if let completedURL = exports.completedURL {
-                Button("Show in Finder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([completedURL])
-                    exports.dismissResult()
+                HStack(spacing: 8) {
+                    Button {
+                        exports.copyCompletedFile()
+                    } label: {
+                        Label(
+                            exports.didCopyCompletedFile ? "Copied" : "Copy",
+                            systemImage: exports.didCopyCompletedFile ? "checkmark" : "doc.on.doc"
+                        )
+                    }
+                    .controlSize(.small)
+                    .help("Copy exported file to clipboard")
+
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([completedURL])
+                        exports.dismissResult()
+                    }
+                    .controlSize(.small)
                 }
-                .controlSize(.small)
             }
         }
         .padding(10)

@@ -112,10 +112,11 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     /// Writes `url` as a file object so it pastes as the clip itself.
-    public static func copyToPasteboard(_ url: URL) {
+    @discardableResult
+    public static func copyToPasteboard(_ url: URL) -> Bool {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.writeObjects([url as NSURL])
+        return pasteboard.writeObjects([url as NSURL])
     }
 
     internal static func mostRecentSavedClipURL(in directoryURL: URL?) -> URL? {

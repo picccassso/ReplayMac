@@ -255,6 +255,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         clipThumbnailController.onTrim = { [weak self] url in
             self?.openClipEditor(url)
         }
+        mainWindowState.exports.onExportCompleted = { [weak self] url in
+            if AppSettings.showClipThumbnailAfterSave {
+                self?.clipThumbnailController.show(url: url)
+            }
+        }
         Task { [weak self, captureManager] in
             await captureManager.activateDelegateCallbacks()
             await captureManager.setInterruptionHandler { [weak self] interruption in
