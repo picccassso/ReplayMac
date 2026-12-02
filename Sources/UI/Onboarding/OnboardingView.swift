@@ -16,6 +16,7 @@ public struct OnboardingView: View {
         case welcome
         case experience
         case storage
+        case screenshots
         case capture
         case hotkeys
         case finish
@@ -23,6 +24,7 @@ public struct OnboardingView: View {
 
     @Default(.bufferDurationSeconds) var bufferDurationSeconds
     @Default(.outputDirectoryPath) var outputDirectoryPath
+    @Default(.screenshotDirectoryPath) var screenshotDirectoryPath
     @Default(.captureSystemAudio) var captureSystemAudio
     @Default(.captureMicrophone) var captureMicrophone
     @Default(.launchAtLogin) var launchAtLogin
@@ -69,6 +71,8 @@ public struct OnboardingView: View {
             experienceStep
         case .storage:
             storageStep
+        case .screenshots:
+            screenshotsStep
         case .capture:
             captureStep
         case .hotkeys:
@@ -189,6 +193,70 @@ public struct OnboardingView: View {
         return UserHome.abbreviateForDisplay(outputDirectoryPath)
     }
 
+    private var screenshotsStep: some View {
+        let hasSelectedScreenshotsFolder = !screenshotDirectoryPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return stepLayout(
+            icon: "camera.viewfinder",
+            title: "Where screenshots are saved",
+            subtitle: "Take instant PNG screenshots of your current screen with a hotkey. This is optional — you can say no if you only want video clips."
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(hasSelectedScreenshotsFolder ? "Selected folder" : "No folder selected")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+
+                    HStack(spacing: 10) {
+                        Image(systemName: "folder.fill")
+                            .foregroundStyle(hasSelectedScreenshotsFolder ? AppTheme.accent : AppTheme.textSecondary)
+                        Text(
+                            hasSelectedScreenshotsFolder
+                                ? UserHome.abbreviateForDisplay(screenshotDirectoryPath)
+                                : "None selected (optional)"
+                        )
+                        .font(.system(.body, design: .monospaced))
+                        .foregroundStyle(hasSelectedScreenshotsFolder ? AppTheme.textPrimary : AppTheme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(hasSelectedScreenshotsFolder ? screenshotDirectoryPath : "No folder selected")
+                        Spacer()
+                    }
+                }
+                .padding(12)
+                .background(AppTheme.backgroundSecondary)
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadiusSmall, style: .continuous))
+
+                HStack(spacing: 10) {
+                    Button("Choose Folder…") {
+                        if let path = ScreenshotDirectoryAccess.promptUserToChoose() {
+                            screenshotDirectoryPath = path
+                        }
+                    }
+                    .buttonStyle(AccentButtonStyle())
+
+                    if hasSelectedScreenshotsFolder {
+                        Button("Clear") {
+                            Defaults[.screenshotDirectoryBookmark] = nil
+                            Defaults.reset(.screenshotDirectoryPath)
+                            screenshotDirectoryPath = ""
+                        }
+                        .buttonStyle(.link)
+                        .font(.callout)
+                    }
+                }
+
+                Text(
+                    hasSelectedScreenshotsFolder
+                        ? "\(AppBranding.name) will save screenshots in this folder. Nothing is uploaded anywhere."
+                        : "You can click No Thanks to skip screenshots for now. If you try to take a screenshot later without a folder selected, \(AppBranding.name) will warn you to pick one."
+                )
+                .font(.caption)
+                .foregroundStyle(AppTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     private var captureStep: some View {
         stepLayout(
             icon: "video",
@@ -241,6 +309,7 @@ public struct OnboardingView: View {
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 KeyboardShortcuts.Recorder("Save clip", name: .saveClip)
+                KeyboardShortcuts.Recorder("Take screenshot", name: .takeScreenshot)
                 KeyboardShortcuts.Recorder("Start/stop replay buffer", name: .toggleRecording)
 
                 Text("The replay buffer keeps your most recent footage ready, and Save clip writes it to a file. Stopping the buffer discards anything you haven't saved.")
@@ -312,7 +381,10 @@ public struct OnboardingView: View {
 
             Spacer()
 
-            Button(step == .finish ? "Get Started" : "Continue") {
+            Button(primaryFooterTitle) {
+                if step == .screenshots {
+                    Defaults[.didPromptForScreenshotDirectory] = true
+                }
                 if step == .finish {
                     onFinish()
                 } else {
@@ -328,6 +400,19 @@ public struct OnboardingView: View {
         .padding(.horizontal, 24)
         .padding(.vertical, 18)
         .background(AppTheme.backgroundSecondary)
+    }
+
+    private var primaryFooterTitle: String {
+        switch step {
+        case .finish:
+            return "Get Started"
+        case .screenshots:
+            return screenshotDirectoryPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? "No Thanks"
+                : "Continue"
+        default:
+            return "Continue"
+        }
     }
 
     private func stepLayout(

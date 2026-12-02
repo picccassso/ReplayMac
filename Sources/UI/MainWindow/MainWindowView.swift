@@ -37,6 +37,9 @@ public struct MainWindowView: View {
         .sheet(isPresented: $state.isPresentingFeatureCustomiser) {
             FeatureCustomiserSheet()
         }
+        .sheet(isPresented: $state.isPresentingScreenshotFolderPrompt) {
+            ScreenshotFolderPromptSheet()
+        }
     }
 
     // MARK: Sidebar

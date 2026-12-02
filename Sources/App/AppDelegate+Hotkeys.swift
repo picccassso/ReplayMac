@@ -10,6 +10,9 @@ extension AppDelegate {
         hotkeyManager.onSaveClip = { [weak self] in
             self?.saveClipFromUI()
         }
+        hotkeyManager.onTakeScreenshot = { [weak self] in
+            self?.takeScreenshotFromUI(delayMilliseconds: 0, showModalWarningIfUnset: false)
+        }
         hotkeyManager.onToggleRecording = { [weak self] in
             self?.toggleCapturePipeline()
         }

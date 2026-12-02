@@ -75,6 +75,9 @@ public enum OnboardingState {
                 && key != "didEvaluateLegacyOnboardingMigration"
                 && key != "didInitializeExperiencePreset"
                 && key != "didAddCameraFeatureModule"
+                && key != "didPromptForScreenshotDirectory"
+                && key != "screenshotDirectoryPath"
+                && key != "screenshotDirectoryBookmark"
                 && key != "enabledFeatureModules"
                 && !key.hasPrefix("NS")
                 && !key.hasPrefix("com_apple_")

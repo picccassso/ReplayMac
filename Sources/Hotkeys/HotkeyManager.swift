@@ -4,6 +4,7 @@ import KeyboardShortcuts
 @MainActor
 public final class HotkeyManager {
     public var onSaveClip: (() -> Void)?
+    public var onTakeScreenshot: (() -> Void)?
     public var onToggleRecording: (() -> Void)?
     public var onSaveLast15Seconds: (() -> Void)?
     public var onSaveLast60Seconds: (() -> Void)?
@@ -26,6 +27,7 @@ public final class HotkeyManager {
     deinit {
         MainActor.assumeIsolated {
             KeyboardShortcuts.removeHandler(for: .saveClip)
+            KeyboardShortcuts.removeHandler(for: .takeScreenshot)
             KeyboardShortcuts.removeHandler(for: .toggleRecording)
             KeyboardShortcuts.removeHandler(for: .saveLast15Seconds)
             KeyboardShortcuts.removeHandler(for: .saveLast60Seconds)
@@ -49,6 +51,9 @@ public final class HotkeyManager {
 
         KeyboardShortcuts.onKeyUp(for: .saveClip) { [weak self] in
             self?.onSaveClip?()
+        }
+        KeyboardShortcuts.onKeyUp(for: .takeScreenshot) { [weak self] in
+            self?.onTakeScreenshot?()
         }
         KeyboardShortcuts.onKeyUp(for: .toggleRecording) { [weak self] in
             self?.onToggleRecording?()

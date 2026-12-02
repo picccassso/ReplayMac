@@ -99,6 +99,7 @@ public final class MainWindowState: ObservableObject {
     @Published var hasVisitedSettings: Bool
     @Published var settingsTab: SettingsTab = .general
     @Published public var isPresentingFeatureCustomiser = false
+    @Published public var isPresentingScreenshotFolderPrompt = false
     public let exports: ClipExportCoordinator
     /// Capture actions for the Home page, wired by the app delegate.
     public var controls = ReplayControls()
@@ -465,7 +466,12 @@ public final class MainWindowState: ObservableObject {
             return data
         }
         guard let clip = recentClips.first(where: { $0.id == id }) else { return nil }
-        let thumb = await ClipLibraryViewModel.thumbnailData(for: clip.url)
+        let thumb: Data?
+        if clip.kind.isScreenshot {
+            thumb = await ClipLibraryViewModel.imageThumbnailData(for: clip.url)
+        } else {
+            thumb = await ClipLibraryViewModel.thumbnailData(for: clip.url)
+        }
         if let thumb, let index = recentClips.firstIndex(where: { $0.id == id }) {
             recentClips[index].thumbnail = thumb
         }
@@ -474,6 +480,15 @@ public final class MainWindowState: ObservableObject {
 
     private func loadDetails(for clip: RecentClip) async {
         let size = (try? clip.url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
+        if clip.kind.isScreenshot {
+            let thumbnail = await ClipLibraryViewModel.imageThumbnailData(for: clip.url)
+            guard let index = recentClips.firstIndex(where: { $0.id == clip.id }) else { return }
+            recentClips[index].duration = nil
+            recentClips[index].fileSize = size
+            recentClips[index].thumbnail = thumbnail
+            onRecentClipsUpdated?()
+            return
+        }
         let info = await ClipMetadata.enrichClipInfo(
             ClipInfo(fileURL: clip.url, creationDate: clip.savedAt, duration: 0, fileSize: size ?? 0)
         )
@@ -518,5 +533,8 @@ public final class MainWindowState: ObservableObject {
         }
         isWindowClosed = false
         isWindowVisible = true
+        if AppSettings.needsScreenshotDirectoryPrompt {
+            isPresentingScreenshotFolderPrompt = true
+        }
     }
 }

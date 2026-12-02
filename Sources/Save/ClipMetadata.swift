@@ -40,6 +40,10 @@ public enum ClipMetadata {
         UserHome.moviesDirectory.appendingPathComponent(AppBranding.name, isDirectory: true)
     }
 
+    public static var defaultScreenshotsDirectory: URL {
+        UserHome.picturesDirectory.appendingPathComponent(AppBranding.name, isDirectory: true)
+    }
+
     /// Default base name when no template is supplied, e.g.
     /// `ReplayMac_2026-06-22_11-00-21` (`ReplayCap_` on the App Store).
     public static func defaultBaseName(date: Date = Date()) -> String {
@@ -55,13 +59,14 @@ public enum ClipMetadata {
     public static func generateUniqueFileURL(
         in directory: URL,
         baseName: String? = nil,
-        suffix: String? = nil
+        suffix: String? = nil,
+        fileExtension: String = "mp4"
     ) throws -> URL {
         try createOutputDirectoryIfNeeded(directory)
 
         let cleanSuffix = suffix.map { "_\($0)" } ?? ""
         let resolvedBase = "\(baseName ?? defaultBaseName())\(cleanSuffix)"
-        let ext = "mp4"
+        let ext = fileExtension.trimmingCharacters(in: CharacterSet(charactersIn: "."))
 
         var fileURL = directory.appendingPathComponent("\(resolvedBase).\(ext)")
         var counter = 1

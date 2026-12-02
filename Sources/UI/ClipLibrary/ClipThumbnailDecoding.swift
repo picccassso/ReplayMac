@@ -2,6 +2,7 @@ import AppKit
 // @preconcurrency: kept from ClipLibraryView.swift, where this code used to
 // live, so Swift 6.1 (GitHub's macos-latest runners) checks it the same way.
 @preconcurrency import AVFoundation
+import ImageIO
 
 /// Carries a pre-decoded `CGImage` across task boundaries so the main thread
 /// never has to decompress a JPEG/PNG when a grid card scrolls into view.
@@ -69,5 +70,26 @@ extension ClipLibraryViewModel {
                 continuation.resume(returning: rep.representation(using: .jpeg, properties: [.compressionFactor: 0.85]))
             }
         }
+    }
+
+    static func imageThumbnailData(for url: URL) async -> Data? {
+        await Task.detached(priority: .userInitiated) {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+                return nil
+            }
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 640,
+                kCGImageSourceCreateThumbnailWithTransform: true
+            ]
+            guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+                ?? CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                return nil
+            }
+            let rep = NSBitmapImageRep(cgImage: image)
+            return rep.representation(using: .jpeg, properties: [.compressionFactor: 0.85])
+        }.value
     }
 }

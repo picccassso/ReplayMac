@@ -12,14 +12,17 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
     // @unchecked: the only stored state is this constant, and
     // UNUserNotificationCenter is safe to call from any thread.
     private let center: UNUserNotificationCenter?
+    nonisolated(unsafe) public var onOpenScreenshotSettings: (@Sendable @MainActor () -> Void)?
 
     private enum Category {
         static let clipSaved = "CLIP_SAVED"
+        static let screenshotFolderRequired = "SCREENSHOT_FOLDER_REQUIRED"
     }
 
     private enum Action {
         static let open = "OPEN_CLIP"
         static let revealInFinder = "REVEAL_IN_FINDER"
+        static let chooseScreenshotFolder = "CHOOSE_SCREENSHOT_FOLDER"
     }
 
     private override init() {
@@ -52,7 +55,18 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
             intentIdentifiers: [],
             options: []
         )
-        center.setNotificationCategories([clipSaved])
+        let chooseFolderAction = UNNotificationAction(
+            identifier: Action.chooseScreenshotFolder,
+            title: "Choose Folder…",
+            options: [.foreground]
+        )
+        let screenshotFolderRequired = UNNotificationCategory(
+            identifier: Category.screenshotFolderRequired,
+            actions: [chooseFolderAction],
+            intentIdentifiers: [],
+            options: []
+        )
+        center.setNotificationCategories([clipSaved, screenshotFolderRequired])
     }
 
     public func requestAuthorization() {
@@ -132,6 +146,105 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
         showOperationalNotification(title: "Clip Save Failed", body: error)
     }
 
+    public func showScreenshotSavedNotification(fileURL: URL) {
+        guard let center else { return }
+
+        center.getNotificationSettings { [weak self] settings in
+            guard let self, let center = self.center else {
+                return
+            }
+
+            guard settings.authorizationStatus != .denied else {
+                notificationLogger.info("Notifications are disabled for \(AppBranding.name, privacy: .public) in System Settings.")
+                return
+            }
+
+            if settings.authorizationStatus == .notDetermined {
+                center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                    guard granted else {
+                        return
+                    }
+                    self.postScreenshotSavedNotification(center: center, fileURL: fileURL)
+                }
+                return
+            }
+
+            self.postScreenshotSavedNotification(center: center, fileURL: fileURL)
+        }
+    }
+
+    private func postScreenshotSavedNotification(
+        center: UNUserNotificationCenter,
+        fileURL: URL
+    ) {
+        let content = UNMutableNotificationContent()
+        content.title = "Screenshot Saved"
+        content.body = "Saved as \(fileURL.lastPathComponent)"
+        content.sound = .default
+        content.categoryIdentifier = Category.clipSaved
+        content.userInfo = ["clipPath": fileURL.path(percentEncoded: false)]
+
+        let request = UNNotificationRequest(
+            identifier: UUID().uuidString,
+            content: content,
+            trigger: nil
+        )
+        center.add(request) { error in
+            if let error {
+                notificationLogger.error("Failed to post screenshot saved notification: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    public func showScreenshotFailedNotification(error: String) {
+        showOperationalNotification(title: "Screenshot Failed", body: error)
+    }
+
+    public func showScreenshotFolderRequiredNotification() {
+        guard let center else { return }
+
+        center.getNotificationSettings { [weak self] settings in
+            guard let self, let center = self.center else {
+                return
+            }
+
+            guard settings.authorizationStatus != .denied else {
+                notificationLogger.info("Notifications are disabled for \(AppBranding.name, privacy: .public) in System Settings.")
+                return
+            }
+
+            if settings.authorizationStatus == .notDetermined {
+                center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                    guard granted else { return }
+                    self.postScreenshotFolderRequiredNotification(center: center)
+                }
+                return
+            }
+
+            self.postScreenshotFolderRequiredNotification(center: center)
+        }
+    }
+
+    private func postScreenshotFolderRequiredNotification(center: UNUserNotificationCenter) {
+        let content = UNMutableNotificationContent()
+        content.title = "No Screenshots Folder Selected"
+        content.body = "Select a screenshots folder in Settings → General before taking screenshots."
+        content.sound = .default
+        content.categoryIdentifier = Category.screenshotFolderRequired
+        content.userInfo = ["action": Action.chooseScreenshotFolder]
+
+        let request = UNNotificationRequest(
+            identifier: UUID().uuidString,
+            content: content,
+            trigger: nil
+        )
+        center.add(request) { error in
+            if let error {
+                notificationLogger.error("Failed to post screenshot folder required notification: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     public func showOperationalNotification(title: String, body: String) {
         guard let center else { return }
 
@@ -198,7 +311,18 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
             completionHandler()
         }
 
-        guard let clipPath = response.notification.request.content.userInfo["clipPath"] as? String else {
+        let userInfo = response.notification.request.content.userInfo
+        if response.actionIdentifier == Action.chooseScreenshotFolder
+            || (userInfo["action"] as? String) == Action.chooseScreenshotFolder {
+            if let handler = onOpenScreenshotSettings {
+                Task { @MainActor in
+                    handler()
+                }
+            }
+            return
+        }
+
+        guard let clipPath = userInfo["clipPath"] as? String else {
             return
         }
 

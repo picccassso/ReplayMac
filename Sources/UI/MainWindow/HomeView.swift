@@ -26,6 +26,7 @@ struct HomeView: View {
     @State private var shortcuts: [KeyboardShortcuts.Name: String] = [:]
     /// Natural width of "Stop Buffer", so the button can grow from a circle to a pill.
     @State private var stopLabelWidth: CGFloat = 72
+    @State private var copiedScreenshotID: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var controls: ReplayControls { windowState.controls }
@@ -234,14 +235,14 @@ struct HomeView: View {
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                if !clips.isEmpty {
+                if clips.contains(where: { !$0.kind.isScreenshot }) {
                     Button("Show All in Clip Library") { windowState.select(.library) }
                         .buttonStyle(.link)
                         .font(.system(size: 12, design: .rounded))
                 }
             }
             if clips.isEmpty {
-                Text("Clips you save appear here until you quit \(AppBranding.name).")
+                Text("Clips and screenshots you save appear here until you quit \(AppBranding.name).")
                     .font(.system(size: 12, design: .rounded))
                     .foregroundStyle(.secondary)
                     .padding(16)
@@ -271,7 +272,7 @@ struct HomeView: View {
                 } else {
                     ZStack {
                         Color.black.opacity(0.35)
-                        Image(systemName: "film").foregroundStyle(.secondary)
+                        Image(systemName: clip.kind.isScreenshot ? "photo" : "film").foregroundStyle(.secondary)
                     }
                 }
             }
@@ -298,9 +299,18 @@ struct HomeView: View {
             .buttonStyle(.borderless)
             .help("Show in Finder")
             .accessibilityLabel("Show \(clip.url.lastPathComponent) in Finder")
-            Button("Trim", systemImage: "scissors") { windowState.openEditor(clip.url) }
+            if clip.kind.isScreenshot {
+                let isCopied = copiedScreenshotID == clip.id
+                Button(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc") {
+                    copyScreenshot(clip)
+                }
                 .buttonStyle(AppButtonStyle())
-                .help("Trim or crop this clip and export it")
+                .help("Copy screenshot to clipboard")
+            } else {
+                Button("Trim", systemImage: "scissors") { windowState.openEditor(clip.url) }
+                    .buttonStyle(AppButtonStyle())
+                    .help("Trim or crop this clip and export it")
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -326,6 +336,8 @@ struct HomeView: View {
                                                          bufferedSeconds: menuBar.bufferedSeconds,
                                                          saveInProgress: menuBar.isSaveInProgress),
              action: controls.saveReplay)
+        tile(ReplayControlLabels.takeScreenshot(), shortcut: .takeScreenshot,
+             action: controls.takeScreenshot)
         if AppSettings.isFeatureEnabled(.extendedReplay) && longBufferEnabled {
             tile(ReplayControlLabels.saveExtendedReplay(seconds: longBufferSeconds), shortcut: .saveLongBuffer,
                  isEnabled: SavePreflight.canSaveLongReplay(isRecording: menuBar.isRecording,
@@ -528,8 +540,20 @@ struct HomeView: View {
         }
     }
 
+    private func copyScreenshot(_ clip: RecentClip) {
+        StatusItemController.copyImageToPasteboard(clip.url)
+        copiedScreenshotID = clip.id
+        let copiedID = clip.id
+        Task {
+            try? await Task.sleep(for: .milliseconds(1200))
+            if copiedScreenshotID == copiedID {
+                copiedScreenshotID = nil
+            }
+        }
+    }
+
     private func reloadShortcuts() {
-        let names: [KeyboardShortcuts.Name] = [.saveClip, .saveLongBuffer, .toggleRecording,
+        let names: [KeyboardShortcuts.Name] = [.saveClip, .takeScreenshot, .saveLongBuffer, .toggleRecording,
                                                .toggleSessionRecording, .toggleMicrophoneMute,
                                                .toggleSystemAudioMute, .toggleCameraOverlay]
         shortcuts = Dictionary(uniqueKeysWithValues: names.compactMap { name in

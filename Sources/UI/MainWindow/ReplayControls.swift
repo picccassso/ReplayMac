@@ -5,6 +5,7 @@ import Foundation
 public struct ReplayControls {
     public var saveReplay: () -> Void
     public var saveExtendedReplay: () -> Void
+    public var takeScreenshot: () -> Void
     public var toggleSession: () -> Void
     public var toggleBuffer: () -> Void
     public var toggleMicrophone: () -> Void
@@ -13,6 +14,7 @@ public struct ReplayControls {
 
     public init(saveReplay: @escaping () -> Void = {},
                 saveExtendedReplay: @escaping () -> Void = {},
+                takeScreenshot: @escaping () -> Void = {},
                 toggleSession: @escaping () -> Void = {},
                 toggleBuffer: @escaping () -> Void = {},
                 toggleMicrophone: @escaping () -> Void = {},
@@ -20,6 +22,7 @@ public struct ReplayControls {
                 toggleCameraOverlay: @escaping () -> Void = {}) {
         self.saveReplay = saveReplay
         self.saveExtendedReplay = saveExtendedReplay
+        self.takeScreenshot = takeScreenshot
         self.toggleSession = toggleSession
         self.toggleBuffer = toggleBuffer
         self.toggleMicrophone = toggleMicrophone
@@ -46,6 +49,11 @@ public enum ReplayControlLabels {
     public static func saveExtendedReplay(seconds: Int) -> ReplayControlLabel {
         ReplayControlLabel(title: "Save Last \(MenuBarState.formattedDuration(TimeInterval(seconds)))",
                            symbol: "clock.arrow.circlepath", accessibilityDescription: "Save extended replay")
+    }
+
+    public static func takeScreenshot() -> ReplayControlLabel {
+        ReplayControlLabel(title: "Take Screenshot", symbol: "camera.viewfinder",
+                           accessibilityDescription: "Take screenshot")
     }
 
     public static func session(isRecording: Bool) -> ReplayControlLabel {

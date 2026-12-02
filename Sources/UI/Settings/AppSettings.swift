@@ -133,6 +133,28 @@ public enum AppSettings {
         )
     }
 
+    /// Screenshots never preset a default folder — both new users and existing
+    /// users upgrading to this version explicitly choose one (or decline).
+    public static var defaultScreenshotDirectoryPath: String { "" }
+
+    public static var needsScreenshotDirectoryPrompt: Bool {
+        needsScreenshotDirectoryPrompt(
+            hasCompletedOnboarding: Defaults[.hasCompletedOnboarding],
+            didPrompt: Defaults[.didPromptForScreenshotDirectory],
+            screenshotDirectoryPath: Defaults[.screenshotDirectoryPath]
+        )
+    }
+
+    public static func needsScreenshotDirectoryPrompt(
+        hasCompletedOnboarding: Bool,
+        didPrompt: Bool,
+        screenshotDirectoryPath: String
+    ) -> Bool {
+        hasCompletedOnboarding
+            && !didPrompt
+            && screenshotDirectoryURL(for: screenshotDirectoryPath) == nil
+    }
+
     public static func defaultOutputDirectoryPath(
         requiresExplicitSelection: Bool,
         directBuildDefault: URL
@@ -212,6 +234,14 @@ public enum AppSettings {
         outputDirectoryURL(for: Defaults[.outputDirectoryPath])
     }
 
+    public static var screenshotDirectoryURL: URL? {
+        screenshotDirectoryURL(for: Defaults[.screenshotDirectoryPath])
+    }
+
+    public static func screenshotDirectoryURL(for path: String) -> URL? {
+        outputDirectoryURL(for: path)
+    }
+
     public static func outputDirectoryURL(for path: String) -> URL? {
         guard !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return nil
@@ -237,6 +267,7 @@ public enum AppSettings {
     /// When on, the menu bar shows a plain static icon instead of the red recording indicator and timer.
     public static var staticMenuBarIcon: Bool { Defaults[.staticMenuBarIcon] }
     public static var showNotificationOnSave: Bool { Defaults[.showNotificationOnSave] }
+    public static var copyScreenshotToClipboard: Bool { Defaults[.copyScreenshotToClipboard] }
     public static var showClipThumbnailAfterSave: Bool {
         isFeatureEnabled(.quickSaveAndThumbnail) && Defaults[.showClipThumbnailAfterSave]
     }
@@ -1035,6 +1066,7 @@ public enum AppSettings {
 public extension Defaults.Keys {
     static let bufferDurationSeconds = Key<Int>("bufferDurationSeconds", default: 30)
     static let outputDirectoryPath = Key<String>("outputDirectoryPath", default: AppSettings.defaultOutputDirectoryPath)
+    static let screenshotDirectoryPath = Key<String>("screenshotDirectoryPath", default: AppSettings.defaultScreenshotDirectoryPath)
     static let launchAtLogin = Key<Bool>("launchAtLogin", default: false)
     static let mainWindowLaunchBehavior = Key<String>(MainWindowState.launchBehaviorKey, default: MainWindowLaunchBehavior.mainWindow.rawValue)
     static let mainWindowStartPage = Key<String>(MainWindowState.startPageKey, default: MainWindowStartPage.home.rawValue)
@@ -1087,6 +1119,7 @@ public extension Defaults.Keys {
     static let queueDepth = Key<Int>("queueDepth", default: 5)
     static let playAudioCueOnSave = Key<Bool>("playAudioCueOnSave", default: true)
     static let showNotificationOnSave = Key<Bool>("showNotificationOnSave", default: true)
+    static let copyScreenshotToClipboard = Key<Bool>("copyScreenshotToClipboard", default: false)
     // Off by default: a card after every save would get in the way while playing.
     static let showClipThumbnailAfterSave = Key<Bool>("showClipThumbnailAfterSave", default: false)
     /// Seconds the clip thumbnail stays on screen; 0 keeps it until dismissed.
@@ -1113,6 +1146,7 @@ public extension Defaults.Keys {
     static let companionCustomServerName = Key<String>("companionCustomServerName", default: "")
 
     static let hasCompletedOnboarding = Key<Bool>("hasCompletedOnboarding", default: false)
+    static let didPromptForScreenshotDirectory = Key<Bool>("didPromptForScreenshotDirectory", default: false)
     static let enabledFeatureModules = Key<Set<FeatureModule>>("enabledFeatureModules", default: ExperiencePreset.full.modules)
     static let didInitializeExperiencePreset = Key<Bool>("didInitializeExperiencePreset", default: false)
     static let didAddCameraFeatureModule = Key<Bool>("didAddCameraFeatureModule", default: false)

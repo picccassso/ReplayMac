@@ -47,6 +47,22 @@ extension SettingsView {
                         }
                     }
                 }
+                LabeledContent("Screenshots folder") {
+                    HStack(spacing: 10) {
+                        Text(
+                            screenshotDirectoryPath.isEmpty
+                                ? "No folder selected"
+                                : UserHome.abbreviateForDisplay(screenshotDirectoryPath)
+                        )
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .help(screenshotDirectoryPath.isEmpty ? "No folder selected" : screenshotDirectoryPath)
+                        Button("Choose…") {
+                            chooseScreenshotDirectory()
+                        }
+                    }
+                }
             } header: {
                 Text("Storage")
             }
@@ -103,6 +119,7 @@ extension SettingsView {
         Section {
             Toggle("Play audio cue on save", isOn: $playAudioCueOnSave)
             Toggle("Show notification on save", isOn: $showNotificationOnSave)
+            Toggle("Copy screenshot to clipboard", isOn: $copyScreenshotToClipboard)
 
             if AppSettings.isFeatureEnabled(.quickSaveAndThumbnail) {
                 Toggle("Show clip thumbnail after saving", isOn: $showClipThumbnailAfterSave)
@@ -203,6 +220,12 @@ extension SettingsView {
     func chooseOutputDirectory() {
         if let path = OutputDirectoryAccess.promptUserToChoose() {
             outputDirectoryPath = path
+        }
+    }
+
+    func chooseScreenshotDirectory() {
+        if let path = ScreenshotDirectoryAccess.promptUserToChoose() {
+            screenshotDirectoryPath = path
         }
     }
 

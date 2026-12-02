@@ -54,6 +54,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// True while a start→stop session recording is actively writing to disk.
     var isSessionRecording = false
     var isSessionFinalizeInProgress = false
+    var isScreenshotInProgress = false
     var isTerminatingAfterSessionSave = false
 
     let menuBarState = MenuBarState()
@@ -190,11 +191,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             Defaults.reset(.outputDirectoryPath)
             Defaults[.hasCompletedOnboarding] = false
         }
+        let restoredScreenshotDirectoryAccess = ScreenshotDirectoryAccess.restore()
+        if !restoredScreenshotDirectoryAccess, !ScreenshotDirectoryAccess.hasPendingBookmark {
+            Defaults.reset(.screenshotDirectoryPath)
+        }
 #else
         OutputDirectoryAccess.restore()
+        ScreenshotDirectoryAccess.restore()
 #endif
 
         NotificationManager.shared.requestAuthorization()
+        NotificationManager.shared.onOpenScreenshotSettings = { [weak self] in
+            self?.openMainWindow(page: .general)
+        }
 
         // Must run before the first capture starts, so a selection saved as a raw
         // CGDirectDisplayID is upgraded to a stable key while that display is attached.
@@ -207,6 +216,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         statusItemController.onSaveLongBuffer = { [weak self] in
             self?.saveLongBufferFromUI()
+        }
+        statusItemController.onTakeScreenshot = { [weak self] in
+            self?.takeScreenshotFromUI(delayMilliseconds: 200, showModalWarningIfUnset: true)
         }
         statusItemController.onToggleSessionRecording = { [weak self] in
             self?.toggleSessionRecording()
@@ -241,6 +253,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindowState.controls = ReplayControls(
             saveReplay: { [weak self] in self?.saveClipFromUI() },
             saveExtendedReplay: { [weak self] in self?.saveLongBufferFromUI() },
+            takeScreenshot: { [weak self] in self?.takeScreenshotFromUI(delayMilliseconds: 0, showModalWarningIfUnset: true) },
             toggleSession: { [weak self] in self?.toggleSessionRecording() },
             toggleBuffer: { [weak self] in self?.toggleCapturePipeline() },
             toggleMicrophone: { [weak self] in self?.toggleMicrophoneMuteFromUI() },

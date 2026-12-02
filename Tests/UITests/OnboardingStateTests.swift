@@ -43,7 +43,13 @@ final class OnboardingStateTests: XCTestCase {
     func testSystemWindowStateDoesNotIdentifyExistingInstall() {
         XCTAssertFalse(
             OnboardingState.containsLegacyPreference(
-                in: ["NSWindow Frame Settings", "com_apple_SwiftUI_Settings_selectedTabIndex"]
+                in: [
+                    "NSWindow Frame Settings",
+                    "com_apple_SwiftUI_Settings_selectedTabIndex",
+                    "didPromptForScreenshotDirectory",
+                    "screenshotDirectoryPath",
+                    "screenshotDirectoryBookmark"
+                ]
             )
         )
     }

@@ -306,7 +306,7 @@ extension AppDelegate {
     }
 
     func buildCompanionStateSnapshot(type: String = "state_snapshot") -> CompanionStateSnapshot {
-        let recent = mainWindowState.recentClips
+        let recent = mainWindowState.recentClips.filter { !$0.kind.isScreenshot }
         let metadataMap = mainWindowState.clipMetadataMap(for: recent)
         let clips = recent.map { clip in
             let meta = metadataMap[ClipLibraryMetadataStore.key(for: clip.url)] ?? .empty

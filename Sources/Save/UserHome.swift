@@ -21,6 +21,10 @@ public enum UserHome {
         directory.appending(path: "Movies", directoryHint: .isDirectory)
     }
 
+    public static var picturesDirectory: URL {
+        directory.appending(path: "Pictures", directoryHint: .isDirectory)
+    }
+
     /// Replaces the real home prefix with `~` for display.
     public static func abbreviateForDisplay(_ path: String) -> String {
         var home = directory.path(percentEncoded: false)

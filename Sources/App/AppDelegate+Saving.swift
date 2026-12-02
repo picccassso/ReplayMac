@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import Capture
 import os
 import Save
 import UI
@@ -292,6 +293,110 @@ extension AppDelegate {
             return nil
         }
         return outputDirectory
+    }
+
+    func takeScreenshotFromUI(delayMilliseconds: Int = 0, showModalWarningIfUnset: Bool = false) {
+        Task {
+            await captureAndSaveScreenshot(
+                delayMilliseconds: delayMilliseconds,
+                showModalWarningIfUnset: showModalWarningIfUnset
+            )
+        }
+    }
+
+    func captureAndSaveScreenshot(delayMilliseconds: Int, showModalWarningIfUnset: Bool) async {
+        guard !isScreenshotInProgress else {
+            return
+        }
+
+        guard let screenshotDirectory = selectedScreenshotDirectoryOrNotify(
+            showModalWarningIfUnset: showModalWarningIfUnset
+        ) else {
+            return
+        }
+
+        isScreenshotInProgress = true
+        defer { isScreenshotInProgress = false }
+
+        let targetDisplayID = displayIDUnderCursor()
+        let baseName = resolvedClipBaseName()
+        let showsCursor = AppSettings.showCursorInRecording
+
+        if delayMilliseconds > 0 {
+            try? await Task.sleep(for: .milliseconds(delayMilliseconds))
+        }
+
+        do {
+            let image = try await ScreenshotCapture.captureDisplay(
+                targetDisplayID,
+                showsCursor: showsCursor
+            )
+            let saved = try await Task.detached(priority: .userInitiated) {
+                try ScreenshotSaver.savePNG(image, to: screenshotDirectory, baseName: baseName)
+            }.value
+
+            mainWindowState.recordSavedClips([saved.url], kind: .screenshot)
+
+            if AppSettings.copyScreenshotToClipboard {
+                StatusItemController.copyImageToPasteboard(saved.url, pngData: saved.pngData)
+            }
+
+            if AppSettings.showClipThumbnailAfterSave {
+                clipThumbnailController.show(url: saved.url)
+            }
+
+            if AppSettings.playAudioCueOnSave {
+                AudioCue.playSaveSuccess()
+            }
+
+            if AppSettings.showNotificationOnSave {
+                NotificationManager.shared.showScreenshotSavedNotification(fileURL: saved.url)
+            }
+
+            clipSaveLogger.info("Screenshot saved: \(saved.url.path, privacy: .public)")
+        } catch {
+            NotificationManager.shared.showScreenshotFailedNotification(error: error.localizedDescription)
+            clipSaveLogger.error("Failed to save screenshot: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func displayIDUnderCursor() -> CGDirectDisplayID? {
+        let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+        return screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+    }
+
+    func selectedScreenshotDirectoryOrNotify(showModalWarningIfUnset: Bool) -> URL? {
+        ScreenshotDirectoryAccess.ensureAccessIfNeeded()
+        guard let screenshotDirectory = AppSettings.screenshotDirectoryURL else {
+            if showModalWarningIfUnset {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = "No Screenshots Folder Selected"
+                alert.informativeText = "You haven't selected a folder for screenshots yet. Choose a screenshots folder before taking screenshots."
+                alert.addButton(withTitle: "Choose Folder…")
+                alert.addButton(withTitle: "Cancel")
+
+                NSApp.activate(ignoringOtherApps: true)
+                if alert.runModal() == .alertFirstButtonReturn {
+                    _ = ScreenshotDirectoryAccess.promptUserToChoose()
+                }
+            } else {
+                if AppSettings.playAudioCueOnSave {
+                    NSSound.beep()
+                }
+                NotificationManager.shared.showScreenshotFolderRequiredNotification()
+            }
+            return nil
+        }
+        if let volumeName = SavePreflight.unmountedExternalVolumeName(for: screenshotDirectory) {
+            let title = "Screenshots Drive Disconnected"
+            let body = "Connect “\(volumeName)” or choose a different screenshots folder in Settings."
+            NotificationManager.shared.showOperationalNotification(title: title, body: body)
+            return nil
+        }
+        return screenshotDirectory
     }
 
 }

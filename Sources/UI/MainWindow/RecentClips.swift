@@ -4,12 +4,18 @@ public enum SavedClipKind: Sendable {
     case replay
     case extendedReplay
     case session
+    case screenshot
+
+    public var isScreenshot: Bool {
+        self == .screenshot
+    }
 
     public var title: String {
         switch self {
         case .replay: "Replay"
         case .extendedReplay: "Extended replay"
         case .session: "Session"
+        case .screenshot: "Screenshot"
         }
     }
 }

@@ -5,6 +5,7 @@ import Defaults
 public struct SettingsView: View {
     @Default(.bufferDurationSeconds) var bufferDurationSeconds
     @Default(.outputDirectoryPath) var outputDirectoryPath
+    @Default(.screenshotDirectoryPath) var screenshotDirectoryPath
     @Default(.launchAtLogin) var launchAtLogin
     @Default(.mainWindowLaunchBehavior) var mainWindowLaunchBehavior
     @Default(.mainWindowStartPage) var mainWindowStartPage
@@ -60,6 +61,7 @@ public struct SettingsView: View {
     @Default(.queueDepth) var queueDepth
     @Default(.playAudioCueOnSave) var playAudioCueOnSave
     @Default(.showNotificationOnSave) var showNotificationOnSave
+    @Default(.copyScreenshotToClipboard) var copyScreenshotToClipboard
     @Default(.showClipThumbnailAfterSave) var showClipThumbnailAfterSave
     @Default(.clipThumbnailDurationSeconds) var clipThumbnailDurationSeconds
     @Default(.clipFilenameTemplate) var clipFilenameTemplate

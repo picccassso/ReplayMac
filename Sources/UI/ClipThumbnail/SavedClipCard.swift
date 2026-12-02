@@ -20,16 +20,26 @@ final class SavedClipCardModel: ObservableObject {
         url.pathExtension.lowercased() == "gif"
     }
 
+    static func isScreenshot(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        return ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "heic"
+    }
+
     var isGIF: Bool {
         url.map(Self.isGIF) ?? false
     }
 
+    var isScreenshot: Bool {
+        url.map(Self.isScreenshot) ?? false
+    }
+
     var canTrim: Bool {
-        url != nil && !isGIF
+        url != nil && !isGIF && !isScreenshot
     }
 
     var badgeText: String? {
         if isGIF { return "GIF" }
+        if isScreenshot { return "PNG" }
         return duration.map(MenuBarState.formattedDuration)
     }
 
@@ -40,9 +50,9 @@ final class SavedClipCardModel: ObservableObject {
         duration = nil
         showsCopied = false
         loadTask = Task { [weak self] in
-            if Self.isGIF(url) {
+            if Self.isGIF(url) || Self.isScreenshot(url) {
                 let box = await Task.detached(priority: .userInitiated) {
-                    Self.loadGIFPoster(from: url)
+                    Self.loadImagePoster(from: url)
                 }.value
                 guard !Task.isCancelled, let image = box.image else { return }
                 self?.poster = NSImage(cgImage: image, size: .zero)
@@ -68,7 +78,7 @@ final class SavedClipCardModel: ObservableObject {
         }
     }
 
-    private nonisolated static func loadGIFPoster(from url: URL) -> CardPosterBox {
+    private nonisolated static func loadImagePoster(from url: URL) -> CardPosterBox {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
@@ -153,7 +163,7 @@ struct SavedClipCard: View {
         } else {
             ZStack {
                 AppTheme.backgroundSecondary
-                Image(systemName: model.isGIF ? "photo.stack" : "film")
+                Image(systemName: model.isScreenshot ? "photo" : (model.isGIF ? "photo.stack" : "film"))
                     .font(.system(size: 28))
                     .foregroundStyle(AppTheme.textSecondary)
             }

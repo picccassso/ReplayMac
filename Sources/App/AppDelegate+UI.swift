@@ -388,6 +388,7 @@ extension AppDelegate {
 
     private func completeOnboarding() {
         Defaults[.hasCompletedOnboarding] = true
+        Defaults[.didPromptForScreenshotDirectory] = true
         onboardingWindowController?.close()
         if !pendingExternalOpenURLs.isEmpty {
             let queued = pendingExternalOpenURLs

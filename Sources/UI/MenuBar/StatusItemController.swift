@@ -11,6 +11,7 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
     private var state = MenuBarState()
     private var saveItem: NSMenuItem?
     private var saveLongBufferItem: NSMenuItem?
+    private var takeScreenshotItem: NSMenuItem?
     private var toggleSessionRecordingItem: NSMenuItem?
     private var toggleRecordingItem: NSMenuItem?
     private var toggleMicMuteItem: NSMenuItem?
@@ -34,6 +35,7 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 
     public var onSaveClip: (() -> Void)?
     public var onSaveLongBuffer: (() -> Void)?
+    public var onTakeScreenshot: (() -> Void)?
     public var onToggleSessionRecording: (() -> Void)?
     public var onToggleRecording: (() -> Void)?
     public var onToggleMicrophoneMute: (() -> Void)?
@@ -112,11 +114,32 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     /// Writes `url` as a file object so it pastes as the clip itself.
+    /// Static image screenshots also include PNG image data so they paste
+    /// directly as images in chat and document apps.
     @discardableResult
     public static func copyToPasteboard(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        if ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "heic" {
+            return copyImageToPasteboard(url)
+        }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         return pasteboard.writeObjects([url as NSURL])
+    }
+
+    /// Writes both PNG image data and the file URL onto the general pasteboard
+    /// so screenshots paste directly into image-aware apps and Finder alike.
+    @discardableResult
+    public static func copyImageToPasteboard(_ url: URL, pngData: Data? = nil) -> Bool {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+
+        let item = NSPasteboardItem()
+        if let data = pngData ?? (try? Data(contentsOf: url)), !data.isEmpty {
+            item.setData(data, forType: .png)
+        }
+        item.setString(url.absoluteString, forType: .fileURL)
+        return pasteboard.writeObjects([item])
     }
 
     internal static func mostRecentSavedClipURL(in directoryURL: URL?) -> URL? {
@@ -187,6 +210,15 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         let saveLongBufferItem = NSMenuItem(title: "", action: #selector(saveLongBuffer), keyEquivalent: "")
         saveLongBufferItem.target = self
         menu.addItem(saveLongBufferItem)
+
+        let takeScreenshotLabel = ReplayControlLabels.takeScreenshot()
+        let takeScreenshotItem = NSMenuItem(title: takeScreenshotLabel.title, action: #selector(takeScreenshot), keyEquivalent: "")
+        takeScreenshotItem.target = self
+        takeScreenshotItem.image = NSImage(
+            systemSymbolName: takeScreenshotLabel.symbol,
+            accessibilityDescription: takeScreenshotLabel.accessibilityDescription
+        )
+        menu.addItem(takeScreenshotItem)
 
         let toggleSessionRecordingItem = NSMenuItem(title: "", action: #selector(toggleSessionRecording), keyEquivalent: "")
         toggleSessionRecordingItem.target = self
@@ -280,6 +312,7 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 
         self.saveItem = saveItem
         self.saveLongBufferItem = saveLongBufferItem
+        self.takeScreenshotItem = takeScreenshotItem
         self.toggleSessionRecordingItem = toggleSessionRecordingItem
         self.toggleRecordingItem = toggleRecordingItem
         self.toggleMicMuteItem = toggleMicMuteItem
@@ -546,6 +579,10 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func saveLongBuffer() {
         onSaveLongBuffer?()
+    }
+
+    @objc private func takeScreenshot() {
+        onTakeScreenshot?()
     }
 
     @objc private func toggleSessionRecording() {
