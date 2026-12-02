@@ -207,7 +207,7 @@ extension AppDelegate {
                 self.menuBarState.setBufferedSeconds(bufferedSeconds)
                 self.statusItemController.refreshPresentation()
 
-                if self.companionServer.isRunning {
+                if self.companionServer.isRunning, self.companionServer.connectedClientsCount > 0 {
                     let tick = CompanionTelemetryTick(
                         recordingElapsedSeconds: self.menuBarState.recordingElapsedSeconds,
                         extendedBufferElapsedSeconds: self.menuBarState.extendedBufferElapsedSeconds,
@@ -216,7 +216,14 @@ extension AppDelegate {
                         bufferMemoryBytes: self.menuBarState.bufferMemoryBytes,
                         bufferMemoryFormatted: self.menuBarState.formattedBufferMemory
                     )
-                    self.companionServer.broadcastTelemetryTick(tick)
+                    let context = CompanionTelemetryFilter.Context(
+                        isRecording: self.menuBarState.isRecording,
+                        isSessionRecording: self.menuBarState.isSessionRecording,
+                        bufferDurationSeconds: AppSettings.bufferDurationSeconds,
+                        longBufferEnabled: AppSettings.longBufferEnabled,
+                        longBufferDurationSeconds: AppSettings.longBufferDurationSeconds
+                    )
+                    self.companionServer.broadcastTelemetryTick(tick, context: context)
                 }
 
                 guard tick % 5 == 0 else {

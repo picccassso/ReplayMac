@@ -107,6 +107,7 @@ public final class CompanionServer: ObservableObject {
     private var audioLevelSubscribers: Set<UUID> = []
     private var audioLevelTask: Task<Void, Never>?
     private var pushToMuteConnections: Set<UUID> = []
+    private var telemetryFilter = CompanionTelemetryFilter()
     /// The one pairing request the Mac is currently prompting for.
     private var pairingRequest: PairingRequest?
     private var pairingCooldowns: [String: Date] = [:]
@@ -221,6 +222,7 @@ public final class CompanionServer: ObservableObject {
         activeConnections.removeAll()
         connectionDevices.removeAll()
         pendingAuth.removeAll()
+        telemetryFilter.reset()
         connectedClientsCount = 0
         connectedDeviceIds.removeAll()
 
@@ -691,6 +693,7 @@ public final class CompanionServer: ObservableObject {
             to: connection
         )
         if let snapshot = snapshotProvider?() {
+            telemetryFilter.recordSnapshot(snapshot)
             send(snapshot, to: connection)
         }
     }
@@ -802,14 +805,21 @@ public final class CompanionServer: ObservableObject {
     }
 
     public func broadcastSnapshot(_ snapshot: CompanionStateSnapshot) {
+        telemetryFilter.recordSnapshot(snapshot)
         broadcast(snapshot)
     }
 
-    public func broadcastTelemetryTick(_ tick: CompanionTelemetryTick) {
+    public func broadcastTelemetryTick(
+        _ tick: CompanionTelemetryTick,
+        context: CompanionTelemetryFilter.Context? = nil
+    ) {
+        guard isRunning, !connectionDevices.isEmpty else { return }
+        guard telemetryFilter.shouldBroadcast(tick, context: context) else { return }
         broadcast(tick)
     }
 
     public func broadcastStateChanged(_ snapshot: CompanionStateSnapshot) {
+        telemetryFilter.recordSnapshot(snapshot)
         broadcast(snapshot.withType("state_changed"))
     }
 

@@ -780,4 +780,106 @@ final class CompanionServerLifecycleTests: XCTestCase {
         XCTAssertEqual(selectedDisplayId, "builtin:main")
         XCTAssertEqual(appliedProfileId, "profile-uuid-1")
     }
+
+    func testTelemetryFilterSuppressesSteadyStateFullBufferTicks() {
+        var filter = CompanionTelemetryFilter()
+        let initialSnapshot = CompanionStateSnapshot(
+            isRecording: true,
+            isSessionRecording: false,
+            saveStatus: "idle",
+            recordingElapsedSeconds: 29.4,
+            extendedBufferElapsedSeconds: 0,
+            sessionElapsedSeconds: 0,
+            bufferedSeconds: 29.4,
+            bufferDurationSeconds: 30,
+            bufferMemoryBytes: 120_000_000,
+            bufferMemoryFormatted: "120 MB",
+            longBufferEnabled: false,
+            longBufferDurationSeconds: 300,
+            capturedDisplayName: "Main",
+            isMicrophoneEnabled: true,
+            isMicrophoneMuted: false,
+            isSystemAudioEnabled: true,
+            isSystemAudioMuted: false,
+            recentClips: []
+        )
+        filter.recordSnapshot(initialSnapshot)
+
+        // Reaching full cap transitions "Filling…" to "Ready" -> must broadcast.
+        XCTAssertTrue(
+            filter.shouldBroadcast(
+                CompanionTelemetryTick(
+                    recordingElapsedSeconds: 30.2,
+                    extendedBufferElapsedSeconds: 0,
+                    sessionElapsedSeconds: 0,
+                    bufferedSeconds: 30.2,
+                    bufferMemoryBytes: 120_000_000,
+                    bufferMemoryFormatted: "120 MB"
+                )
+            )
+        )
+
+        // Steady-state full buffer: elapsed grows and bufferedSeconds jitters above cap -> suppress.
+        XCTAssertFalse(
+            filter.shouldBroadcast(
+                CompanionTelemetryTick(
+                    recordingElapsedSeconds: 31.2,
+                    extendedBufferElapsedSeconds: 0,
+                    sessionElapsedSeconds: 0,
+                    bufferedSeconds: 31.4,
+                    bufferMemoryBytes: 120_500_000,
+                    bufferMemoryFormatted: "120 MB"
+                )
+            )
+        )
+
+        // Formatted memory change -> must broadcast.
+        XCTAssertTrue(
+            filter.shouldBroadcast(
+                CompanionTelemetryTick(
+                    recordingElapsedSeconds: 35.2,
+                    extendedBufferElapsedSeconds: 0,
+                    sessionElapsedSeconds: 0,
+                    bufferedSeconds: 31.1,
+                    bufferMemoryBytes: 124_000_000,
+                    bufferMemoryFormatted: "124 MB"
+                )
+            )
+        )
+
+        // Session recording ticks every second -> must broadcast.
+        let sessionContext = CompanionTelemetryFilter.Context(
+            isRecording: true,
+            isSessionRecording: true,
+            bufferDurationSeconds: 30,
+            longBufferEnabled: false,
+            longBufferDurationSeconds: 300
+        )
+        XCTAssertTrue(
+            filter.shouldBroadcast(
+                CompanionTelemetryTick(
+                    recordingElapsedSeconds: 36.2,
+                    extendedBufferElapsedSeconds: 0,
+                    sessionElapsedSeconds: 1.0,
+                    bufferedSeconds: 31.1,
+                    bufferMemoryBytes: 124_000_000,
+                    bufferMemoryFormatted: "124 MB"
+                ),
+                context: sessionContext
+            )
+        )
+        XCTAssertTrue(
+            filter.shouldBroadcast(
+                CompanionTelemetryTick(
+                    recordingElapsedSeconds: 37.2,
+                    extendedBufferElapsedSeconds: 0,
+                    sessionElapsedSeconds: 2.0,
+                    bufferedSeconds: 31.1,
+                    bufferMemoryBytes: 124_000_000,
+                    bufferMemoryFormatted: "124 MB"
+                ),
+                context: sessionContext
+            )
+        )
+    }
 }
