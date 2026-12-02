@@ -97,6 +97,7 @@ public final class CompanionServer: ObservableObject {
 
     private var listener: NWListener?
     public let mediaServer = CompanionMediaServer()
+    private let mediaTranscoder = CompanionMediaTranscoder()
     private let serverQueue = DispatchQueue(label: "com.replaymac.companion-server", qos: .userInitiated)
     private var activeConnections: [UUID: NWConnection] = [:]
     /// Connections that have signed in, and the device each belongs to.
@@ -907,8 +908,7 @@ public final class CompanionServer: ObservableObject {
             return
         }
         guard FileManager.default.fileExists(atPath: fileURL.path),
-              let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
-              let sizeNumber = attributes[.size] as? NSNumber else {
+              (try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.size]) is NSNumber else {
             send(CompanionClipMediaResponse(clipId: clipId, error: "Clip file is missing on disk."), to: connection)
             return
         }
@@ -917,19 +917,35 @@ public final class CompanionServer: ObservableObject {
             return
         }
 
-        let token = mediaServer.issueToken(for: clipId, fileURL: fileURL)
-        send(
-            CompanionClipMediaResponse(
-                clipId: clipId,
-                httpPort: mediaServer.listeningPort,
-                token: token,
-                filename: fileURL.lastPathComponent,
-                fileSize: sizeNumber.int64Value,
-                mimeType: "video/mp4",
-                error: nil
-            ),
-            to: connection
-        )
+        let transcoder = mediaTranscoder
+        Task { @MainActor [weak self] in
+            let servedURL = await transcoder.prepareCompatibleMedia(for: fileURL)
+            guard let self, self.isRunning, self.mediaServer.isRunning, self.mediaServer.listeningPort > 0 else {
+                return
+            }
+            guard connection.state == .ready else {
+                return
+            }
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: servedURL.path),
+                  let sizeNumber = attributes[.size] as? NSNumber else {
+                self.send(CompanionClipMediaResponse(clipId: clipId, error: "Clip file is missing on disk."), to: connection)
+                return
+            }
+
+            let token = self.mediaServer.issueToken(for: clipId, fileURL: servedURL)
+            self.send(
+                CompanionClipMediaResponse(
+                    clipId: clipId,
+                    httpPort: self.mediaServer.listeningPort,
+                    token: token,
+                    filename: fileURL.lastPathComponent,
+                    fileSize: sizeNumber.int64Value,
+                    mimeType: "video/mp4",
+                    error: nil
+                ),
+                to: connection
+            )
+        }
     }
 
     private func broadcast<T: Encodable>(_ message: T) {

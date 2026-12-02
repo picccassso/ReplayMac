@@ -125,7 +125,11 @@ let package = Package(
             ],
             path: "Sources/CompanionServer",
             linkerSettings: [
-                .linkedFramework("Network")
+                .linkedFramework("Network"),
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("CoreMedia"),
+                .linkedFramework("CoreVideo"),
+                .linkedFramework("VideoToolbox")
             ]
         ),
         .testTarget(name: "RingBufferTests", dependencies: ["RingBuffer"], path: "Tests/RingBufferTests"),
