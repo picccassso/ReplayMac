@@ -245,6 +245,21 @@ public final class CompanionMediaServer {
         didAttemptFallbackPort = false
     }
 
+    nonisolated public static func mimeType(for fileURL: URL) -> String {
+        switch fileURL.pathExtension.lowercased() {
+        case "png":
+            return "image/png"
+        case "jpg", "jpeg":
+            return "image/jpeg"
+        case "heic":
+            return "image/heic"
+        case "webp":
+            return "image/webp"
+        default:
+            return "video/mp4"
+        }
+    }
+
     public func issueToken(for clipId: String, fileURL: URL) -> String {
         tokenStore.issueToken(for: clipId, fileURL: fileURL)
     }
@@ -419,6 +434,7 @@ public final class CompanionMediaServer {
             return
         }
 
+        let contentType = Self.mimeType(for: fileURL)
         let isHead = parsed.method == "HEAD"
         if let rangeHeader = parsed.rangeHeader {
             switch HTTPRangeParser.parse(rangeHeader, fileSize: fileSize) {
@@ -429,7 +445,7 @@ public final class CompanionMediaServer {
                     "Accept-Ranges: bytes",
                     "Content-Range: bytes \(range.lowerBound)-\(range.upperBound)/\(fileSize)",
                     "Content-Length: \(length)",
-                    "Content-Type: video/mp4",
+                    "Content-Type: \(contentType)",
                     "Connection: close",
                     "",
                     ""
@@ -464,7 +480,7 @@ public final class CompanionMediaServer {
             "HTTP/1.1 200 OK",
             "Accept-Ranges: bytes",
             "Content-Length: \(fileSize)",
-            "Content-Type: video/mp4",
+            "Content-Type: \(contentType)",
             "Connection: close",
             "",
             ""

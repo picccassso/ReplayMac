@@ -88,9 +88,9 @@ final class OnboardingStateTests: XCTestCase {
                 .appendingPathComponent(UUID().uuidString, isDirectory: true)
         )
 
-        XCTAssertNil(defaults.object(forKey: "hasCompletedOnboarding"))
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["hasCompletedOnboarding"])
         XCTAssertEqual(
-            defaults.object(forKey: "didEvaluateLegacyOnboardingMigration") as? Bool,
+            defaults.persistentDomain(forName: suiteName)?["didEvaluateLegacyOnboardingMigration"] as? Bool,
             true
         )
     }
@@ -116,7 +116,7 @@ final class OnboardingStateTests: XCTestCase {
             outputDirectory: missingOutputDirectory
         )
 
-        XCTAssertNil(defaults.object(forKey: "hasCompletedOnboarding"))
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["hasCompletedOnboarding"])
     }
 
     @MainActor

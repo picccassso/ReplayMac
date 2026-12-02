@@ -49,6 +49,9 @@ extension AppDelegate {
             Defaults[.autoRecordGamesEnabled].toggle()
             self?.broadcastCompanionSnapshot()
         }
+        companionServer.onTakeScreenshot = { [weak self] in
+            self?.takeScreenshotFromUI(delayMilliseconds: 0, showModalWarningIfUnset: false)
+        }
         companionServer.onRevealClip = { [weak self] clipId in
             guard let self,
                   let clip = self.mainWindowState.recentClip(matchingId: clipId) else { return }
@@ -98,6 +101,14 @@ extension AppDelegate {
                 )
                 return
             }
+            guard !clip.kind.isScreenshot else {
+                self.companionServer.broadcastActionFeedback(
+                    kind: .info,
+                    title: "Trim Unavailable",
+                    message: "Screenshots can't be trimmed in the clip editor."
+                )
+                return
+            }
             self.openClipEditor(clip.url)
         }
         companionServer.onCopyClip = { [weak self] clipId in
@@ -111,13 +122,11 @@ extension AppDelegate {
                 )
                 return
             }
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            if !pasteboard.writeObjects([clip.url as NSURL]) {
+            if !StatusItemController.copyToPasteboard(clip.url) {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
                     title: "Copy Failed",
-                    message: "macOS couldn't place the clip on the clipboard."
+                    message: "macOS couldn't place the item on the clipboard."
                 )
             }
         }
@@ -306,7 +315,7 @@ extension AppDelegate {
     }
 
     func buildCompanionStateSnapshot(type: String = "state_snapshot") -> CompanionStateSnapshot {
-        let recent = mainWindowState.recentClips.filter { !$0.kind.isScreenshot }
+        let recent = mainWindowState.recentClips
         let metadataMap = mainWindowState.clipMetadataMap(for: recent)
         let clips = recent.map { clip in
             let meta = metadataMap[ClipLibraryMetadataStore.key(for: clip.url)] ?? .empty
@@ -403,6 +412,7 @@ extension AppDelegate {
             perAppAudioEnabled: AppSettings.perAppAudioEnabled,
             isCameraOverlayEnabled: AppSettings.cameraOverlayEnabled,
             isCameraOverlayAvailable: AppSettings.isFeatureEnabled(.cameraOverlay),
+            isScreenshotAvailable: true,
             isExtendedReplayAvailable: AppSettings.isFeatureEnabled(.extendedReplay) && AppSettings.longBufferEnabled,
             isSessionRecordingAvailable: AppSettings.isFeatureEnabled(.sessionRecording) || menuBarState.isSessionRecording,
             isAudioMixingAvailable: AppSettings.isFeatureEnabled(.audioMixing),

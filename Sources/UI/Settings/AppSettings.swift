@@ -138,10 +138,14 @@ public enum AppSettings {
     public static var defaultScreenshotDirectoryPath: String { "" }
 
     public static var needsScreenshotDirectoryPrompt: Bool {
+        needsScreenshotDirectoryPrompt(in: .standard)
+    }
+
+    public static func needsScreenshotDirectoryPrompt(in defaults: UserDefaults) -> Bool {
         needsScreenshotDirectoryPrompt(
-            hasCompletedOnboarding: Defaults[.hasCompletedOnboarding],
-            didPrompt: Defaults[.didPromptForScreenshotDirectory],
-            screenshotDirectoryPath: Defaults[.screenshotDirectoryPath]
+            hasCompletedOnboarding: defaults.bool(forKey: "hasCompletedOnboarding"),
+            didPrompt: defaults.bool(forKey: "didPromptForScreenshotDirectory"),
+            screenshotDirectoryPath: defaults.string(forKey: "screenshotDirectoryPath") ?? defaultScreenshotDirectoryPath
         )
     }
 

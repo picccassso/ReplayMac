@@ -126,6 +126,7 @@ public enum CompanionClientAction: String, Sendable, CaseIterable {
     case toggleCamera
     case toggleCursor
     case toggleAutoRecordGames
+    case takeScreenshot
 }
 
 // MARK: - Server Messages (macOS Server -> Android Companion)
@@ -350,6 +351,9 @@ public struct CompanionStateSnapshot: Codable, Sendable, Equatable {
     /// only show a camera control the Mac will act on. Absent from builds that
     /// predate it; decodes as unavailable.
     public let isCameraOverlayAvailable: Bool
+    /// Whether this ReplayMac build supports remote screenshot capture.
+    /// Absent from builds that predate screenshots; decodes as unavailable.
+    public let isScreenshotAvailable: Bool
     public let isExtendedReplayAvailable: Bool
     public let isSessionRecordingAvailable: Bool
     public let isAudioMixingAvailable: Bool
@@ -396,6 +400,7 @@ public struct CompanionStateSnapshot: Codable, Sendable, Equatable {
         perAppAudioEnabled: Bool = false,
         isCameraOverlayEnabled: Bool = false,
         isCameraOverlayAvailable: Bool = false,
+        isScreenshotAvailable: Bool = false,
         isExtendedReplayAvailable: Bool = true,
         isSessionRecordingAvailable: Bool = true,
         isAudioMixingAvailable: Bool = true,
@@ -440,6 +445,7 @@ public struct CompanionStateSnapshot: Codable, Sendable, Equatable {
         self.perAppAudioEnabled = perAppAudioEnabled
         self.isCameraOverlayEnabled = isCameraOverlayEnabled
         self.isCameraOverlayAvailable = isCameraOverlayAvailable
+        self.isScreenshotAvailable = isScreenshotAvailable
         self.isExtendedReplayAvailable = isExtendedReplayAvailable
         self.isSessionRecordingAvailable = isSessionRecordingAvailable
         self.isAudioMixingAvailable = isAudioMixingAvailable
@@ -487,6 +493,7 @@ public struct CompanionStateSnapshot: Codable, Sendable, Equatable {
             perAppAudioEnabled: perAppAudioEnabled,
             isCameraOverlayEnabled: isCameraOverlayEnabled,
             isCameraOverlayAvailable: isCameraOverlayAvailable,
+            isScreenshotAvailable: isScreenshotAvailable,
             isExtendedReplayAvailable: isExtendedReplayAvailable,
             isSessionRecordingAvailable: isSessionRecordingAvailable,
             isAudioMixingAvailable: isAudioMixingAvailable,
@@ -514,7 +521,7 @@ public struct CompanionStateSnapshot: Codable, Sendable, Equatable {
         case longBufferEnabled, longBufferDurationSeconds, capturedDisplayName, isUsingFallbackDisplay
         case isMicrophoneEnabled, isMicrophoneMuted, isSystemAudioEnabled, isSystemAudioMuted
         case microphoneVolume, systemAudioVolume, microphoneGain, microphoneGainMax
-        case perAppAudioEnabled, isCameraOverlayEnabled, isCameraOverlayAvailable
+        case perAppAudioEnabled, isCameraOverlayEnabled, isCameraOverlayAvailable, isScreenshotAvailable
         case isExtendedReplayAvailable, isSessionRecordingAvailable, isAudioMixingAvailable
         case isQuickSavePresetsAvailable, isCaptureProfilesAvailable, isAutoRecordGamesAvailable
         case autoRecordGamesEnabled, activeGameName, showCursorInRecordings
@@ -550,6 +557,7 @@ public struct CompanionStateSnapshot: Codable, Sendable, Equatable {
         self.perAppAudioEnabled = try container.decodeIfPresent(Bool.self, forKey: .perAppAudioEnabled) ?? false
         self.isCameraOverlayEnabled = try container.decodeIfPresent(Bool.self, forKey: .isCameraOverlayEnabled) ?? false
         self.isCameraOverlayAvailable = try container.decodeIfPresent(Bool.self, forKey: .isCameraOverlayAvailable) ?? false
+        self.isScreenshotAvailable = try container.decodeIfPresent(Bool.self, forKey: .isScreenshotAvailable) ?? false
         self.isExtendedReplayAvailable = try container.decodeIfPresent(Bool.self, forKey: .isExtendedReplayAvailable) ?? true
         self.isSessionRecordingAvailable = try container.decodeIfPresent(Bool.self, forKey: .isSessionRecordingAvailable) ?? true
         self.isAudioMixingAvailable = try container.decodeIfPresent(Bool.self, forKey: .isAudioMixingAvailable) ?? true

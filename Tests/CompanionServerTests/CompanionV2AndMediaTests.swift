@@ -41,6 +41,7 @@ final class CompanionServerProtocolV2Tests: XCTestCase {
             perAppAudioEnabled: true,
             isCameraOverlayEnabled: true,
             isCameraOverlayAvailable: true,
+            isScreenshotAvailable: true,
             isExtendedReplayAvailable: true,
             isSessionRecordingAvailable: false,
             isAudioMixingAvailable: true,
@@ -67,6 +68,7 @@ final class CompanionServerProtocolV2Tests: XCTestCase {
         let decoded = try JSONDecoder().decode(CompanionStateSnapshot.self, from: data)
         XCTAssertEqual(decoded, changed)
         XCTAssertTrue(decoded.isExtendedReplayAvailable)
+        XCTAssertTrue(decoded.isScreenshotAvailable)
         XCTAssertFalse(decoded.isSessionRecordingAvailable)
         XCTAssertFalse(decoded.isQuickSavePresetsAvailable)
         XCTAssertFalse(decoded.isCaptureProfilesAvailable)
@@ -101,6 +103,7 @@ final class CompanionServerProtocolV2Tests: XCTestCase {
         XCTAssertTrue(snapshot.isQuickSavePresetsAvailable)
         XCTAssertTrue(snapshot.isCaptureProfilesAvailable)
         XCTAssertFalse(snapshot.isAutoRecordGamesAvailable)
+        XCTAssertFalse(snapshot.isScreenshotAvailable)
         XCTAssertFalse(snapshot.autoRecordGamesEnabled)
         XCTAssertNil(snapshot.activeGameName)
         XCTAssertTrue(snapshot.showCursorInRecordings)
@@ -174,6 +177,7 @@ final class CompanionServerProtocolV2Tests: XCTestCase {
 
         XCTAssertEqual(CompanionClientAction(rawValue: "toggleCursor"), .toggleCursor)
         XCTAssertEqual(CompanionClientAction(rawValue: "toggleAutoRecordGames"), .toggleAutoRecordGames)
+        XCTAssertEqual(CompanionClientAction(rawValue: "takeScreenshot"), .takeScreenshot)
     }
 
     func testPairingURIFormattingAndRoundTrip() throws {
@@ -352,6 +356,53 @@ final class CompanionServerV2Tests: XCTestCase {
         XCTAssertEqual(foundResp.fileSize, Int64(payload.count))
         XCTAssertEqual(foundResp.mimeType, "video/mp4")
         XCTAssertNil(foundResp.error)
+    }
+
+    func testTakeScreenshotActionAndPNGMediaResponse() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("CompanionShotTest-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let pngPayload = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x01, 0x02, 0x03])
+        let shotURL = tempDir.appendingPathComponent("Screenshot_2026-12-02.png")
+        try pngPayload.write(to: shotURL)
+
+        let server = try await startTestServer(pairing: pairing, defaults: defaults)
+        defer { server.stop() }
+        try await waitUntil { server.mediaServer.isRunning && server.mediaServer.listeningPort != 0 }
+
+        var screenshotCount = 0
+        server.onTakeScreenshot = { screenshotCount += 1 }
+        server.onResolveClipMediaURL = { clipId in
+            clipId == "shot-1" ? shotURL : nil
+        }
+
+        let client = CompanionTestClient(port: server.listeningPort, deviceId: "dev-v2")
+        _ = try await client.signIn(secret: secret)
+        _ = try await client.receiveData() // snapshot
+
+        try await client.send(CompanionClientMessage(type: "action", action: "takeScreenshot"))
+        try await client.send(CompanionClientMessage(type: "action", action: "take_screenshot"))
+        try await waitUntil { screenshotCount == 2 }
+        XCTAssertEqual(screenshotCount, 2)
+
+        try await client.send(CompanionClientMessage(type: "request_clip_media", clipId: "shot-1"))
+        let respData = try await client.receiveData()
+        let resp = try JSONDecoder().decode(CompanionClipMediaResponse.self, from: respData)
+        XCTAssertEqual(resp.clipId, "shot-1")
+        XCTAssertEqual(resp.filename, "Screenshot_2026-12-02.png")
+        XCTAssertEqual(resp.fileSize, Int64(pngPayload.count))
+        XCTAssertEqual(resp.mimeType, "image/png")
+        XCTAssertNil(resp.error)
+
+        let port = try XCTUnwrap(resp.httpPort)
+        let token = try XCTUnwrap(resp.token)
+        let mediaURL = URL(string: "http://127.0.0.1:\(port)/clips/shot-1?token=\(token)")!
+        let (downloaded, httpResponse) = try await URLSession(configuration: .ephemeral).data(from: mediaURL)
+        let http = try XCTUnwrap(httpResponse as? HTTPURLResponse)
+        XCTAssertEqual(http.statusCode, 200)
+        XCTAssertEqual(http.value(forHTTPHeaderField: "Content-Type"), "image/png")
+        XCTAssertEqual(downloaded, pngPayload)
     }
 }
 

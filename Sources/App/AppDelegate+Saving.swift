@@ -306,6 +306,11 @@ extension AppDelegate {
 
     func captureAndSaveScreenshot(delayMilliseconds: Int, showModalWarningIfUnset: Bool) async {
         guard !isScreenshotInProgress else {
+            companionServer.broadcastActionFeedback(
+                kind: .info,
+                title: "Screenshot In Progress",
+                message: "Wait for the current screenshot to finish."
+            )
             return
         }
 
@@ -353,9 +358,20 @@ extension AppDelegate {
                 NotificationManager.shared.showScreenshotSavedNotification(fileURL: saved.url)
             }
 
+            companionServer.broadcastActionFeedback(
+                kind: .success,
+                title: "Screenshot Saved",
+                message: saved.url.lastPathComponent
+            )
+
             clipSaveLogger.info("Screenshot saved: \(saved.url.path, privacy: .public)")
         } catch {
             NotificationManager.shared.showScreenshotFailedNotification(error: error.localizedDescription)
+            companionServer.broadcastActionFeedback(
+                kind: .error,
+                title: "Screenshot Failed",
+                message: error.localizedDescription
+            )
             clipSaveLogger.error("Failed to save screenshot: \(String(describing: error), privacy: .public)")
         }
     }
@@ -388,12 +404,18 @@ extension AppDelegate {
                 }
                 NotificationManager.shared.showScreenshotFolderRequiredNotification()
             }
+            companionServer.broadcastActionFeedback(
+                kind: .error,
+                title: "No Screenshots Folder",
+                message: "Choose a screenshots folder in Settings on your Mac."
+            )
             return nil
         }
         if let volumeName = SavePreflight.unmountedExternalVolumeName(for: screenshotDirectory) {
             let title = "Screenshots Drive Disconnected"
             let body = "Connect “\(volumeName)” or choose a different screenshots folder in Settings."
             NotificationManager.shared.showOperationalNotification(title: title, body: body)
+            companionServer.broadcastActionFeedback(kind: .error, title: title, message: body)
             return nil
         }
         return screenshotDirectory

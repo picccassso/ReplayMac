@@ -533,7 +533,7 @@ public final class MainWindowState: ObservableObject {
         }
         isWindowClosed = false
         isWindowVisible = true
-        if AppSettings.needsScreenshotDirectoryPrompt {
+        if AppSettings.needsScreenshotDirectoryPrompt(in: defaults) {
             isPresentingScreenshotFolderPrompt = true
         }
     }

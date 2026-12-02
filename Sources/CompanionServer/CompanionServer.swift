@@ -66,6 +66,7 @@ public final class CompanionServer: ObservableObject {
     public var onToggleCamera: (@MainActor () -> Void)?
     public var onToggleCursor: (@MainActor () -> Void)?
     public var onToggleAutoRecordGames: (@MainActor () -> Void)?
+    public var onTakeScreenshot: (@MainActor () -> Void)?
     public var onRevealClip: (@MainActor (String) -> Void)?
     public var onDeleteClip: (@MainActor (String) -> Void)?
     public var onTrimClip: (@MainActor (String) -> Void)?
@@ -467,6 +468,8 @@ public final class CompanionServer: ObservableObject {
                 onToggleCursor?()
             case "toggleAutoRecordGames", "toggle_auto_record_games":
                 onToggleAutoRecordGames?()
+            case "takeScreenshot", "take_screenshot":
+                onTakeScreenshot?()
             case "subscribe_audio_levels", "subscribeAudioLevels":
                 subscribeAudioLevels(connectionId: connectionId)
             case "unsubscribe_audio_levels", "unsubscribeAudioLevels":
@@ -927,9 +930,11 @@ public final class CompanionServer: ObservableObject {
             return
         }
 
+        let mimeType = CompanionMediaServer.mimeType(for: fileURL)
+        let isImage = mimeType.hasPrefix("image/")
         let transcoder = mediaTranscoder
         Task { @MainActor [weak self] in
-            let servedURL = await transcoder.prepareCompatibleMedia(for: fileURL)
+            let servedURL = isImage ? fileURL : await transcoder.prepareCompatibleMedia(for: fileURL)
             guard let self, self.isRunning, self.mediaServer.isRunning, self.mediaServer.listeningPort > 0 else {
                 return
             }
@@ -950,7 +955,7 @@ public final class CompanionServer: ObservableObject {
                     token: token,
                     filename: fileURL.lastPathComponent,
                     fileSize: sizeNumber.int64Value,
-                    mimeType: "video/mp4",
+                    mimeType: mimeType,
                     error: nil
                 ),
                 to: connection
