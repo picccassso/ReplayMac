@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.5.0
+
+Thanks to @Gomeo, @Amr-Samy and @Rskie for the feature requests and feedback that helped shape this release.
+
+### Screenshots
+
+- **Current-screen screenshot capture:** take a screenshot of the active display from Home, the menu bar, a global hotkey (set in Settings → Hotkeys), or the Companion app (1.3.0 or later). Screenshots save to a dedicated Screenshots folder configured during onboarding, on first use, or in Settings → General, and appear in notifications and the floating saved card
+
+### Capture
+
+- **Hide Overlays and app-focused capture modes (#21):** hide overlapping windows or record only the active or selected application so overlays and background windows stay out of your clips
+- **Static display watchdog fix:** prevent the capture watchdog from restarting healthy ScreenCaptureKit streams when a display is static and not emitting new screen frames, while still catching genuine startup stalls
+
+### Clip Library & Trim & Export
+
+- **Clip Library View Options:** group, filter, and sort your clip library and customise what metadata appears in grid and list views
+- **Finder "Open With" and File → Open Video:** open external MP4, MOV, or M4V files directly in Trim & Export from Finder or the File menu
+- **Faster export compaction with progress:** clip export compaction runs faster and reports live transcode progress
+- **Export toast, Copy button & clip thumbnail (#22):** export status now appears as an auto-dismissing top-right toast with a Copy button (also added to the Trim & Export result banner) with temporary "Copied" feedback, and MP4/GIF exports now show the floating clip thumbnail card when "Show clip thumbnail after saving" is enabled
+- **Clearer bitrate settings:** trimmed the bitrate settings and explainer sheet copy for readability
+
+### Companion Server
+
+- **QR code pairing & HTTP clip media server:** pair phones by scanning a QR code in Settings, and stream or download clips directly from the Mac over a local HTTP Range media server
+- **Automatic 1080p SDR H.264 streaming proxies:** clips exceeding mobile or tablet hardware decoder limits (such as 1440p/4K, HEVC, HDR, or full-range video) are automatically transcoded into cached 1080p SDR H.264 (`BT.709`) proxies for smooth playback on phones
+- **Companion protocol v2 & battery savings:** added live audio level streaming (VU meters), action feedback, clip metadata and rename commands (favourites, tags, notes), Push-to-Mute, screenshot capture and viewing, and steady-state telemetry throttling to save battery on connected phones
+
 ## 2.4.0
 
 ### Capture and Audio
