@@ -216,7 +216,7 @@ public struct MainWindowView: View {
                     .disabled(!state.isSettingsPage)
                     .accessibilityHidden(!state.isSettingsPage)
             }
-            if state.page == .home {
+            if state.page == .home && state.isWindowVisible {
                 HomeView(windowState: state, menuBar: menuBar)
             }
         }

@@ -551,20 +551,25 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         }
         let muteSuffix = muteDetails.isEmpty ? "" : " · \(muteDetails.joined(separator: ", "))"
 
+        let tooltip: String
         if state.isSessionRecording {
-            button.toolTip = "\(AppBranding.name) — Session\(displayDetail) \(state.formattedSessionDuration) (stop to save)\(muteSuffix)"
+            tooltip = "\(AppBranding.name) — Session\(displayDetail) \(state.formattedSessionDuration) (stop to save)\(muteSuffix)"
         } else if state.isRecording {
             if AppSettings.longBufferEnabled {
                 let longReplayCap = TimeInterval(AppSettings.longBufferDurationSeconds)
                 let available = min(state.extendedBufferElapsedSeconds, longReplayCap)
-                button.toolTip = "\(AppBranding.name) — Recording\(displayDetail) \(state.formattedRecordingDuration) · Extended replay \(MenuBarState.formattedDuration(available))/\(MenuBarState.formattedDuration(longReplayCap))\(muteSuffix)"
+                tooltip = "\(AppBranding.name) — Recording\(displayDetail) \(state.formattedRecordingDuration) · Extended replay \(MenuBarState.formattedDuration(available))/\(MenuBarState.formattedDuration(longReplayCap))\(muteSuffix)"
             } else {
                 let cap = TimeInterval(AppSettings.bufferDurationSeconds)
                 let buffered = MenuBarState.formattedDuration(min(state.bufferedSeconds, cap))
-                button.toolTip = "\(AppBranding.name) — Recording\(displayDetail) \(state.formattedRecordingDuration) · Quick replay \(buffered)/\(MenuBarState.formattedDuration(cap))\(muteSuffix)"
+                tooltip = "\(AppBranding.name) — Recording\(displayDetail) \(state.formattedRecordingDuration) · Quick replay \(buffered)/\(MenuBarState.formattedDuration(cap))\(muteSuffix)"
             }
         } else {
-            button.toolTip = "\(AppBranding.name) — Not recording\(muteSuffix)"
+            tooltip = "\(AppBranding.name) — Not recording\(muteSuffix)"
+        }
+
+        if button.toolTip != tooltip {
+            button.toolTip = tooltip
         }
     }
 

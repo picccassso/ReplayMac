@@ -58,12 +58,17 @@ let package = Package(
             dependencies: [.product(name: "DequeModule", package: "swift-collections")],
             path: "Sources/RingBuffer",
             linkerSettings: [
+                .linkedFramework("Accelerate"),
                 .linkedFramework("CoreMedia")
             ]
         ),
         .target(
             name: "Save",
-            dependencies: ["Branding", "RingBuffer"],
+            dependencies: [
+                "Branding",
+                "RingBuffer",
+                .product(name: "DequeModule", package: "swift-collections")
+            ],
             path: "Sources/Save",
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
@@ -75,6 +80,7 @@ let package = Package(
             dependencies: ["ObjCExceptionCatcher"],
             path: "Sources/Audio",
             linkerSettings: [
+                .linkedFramework("Accelerate"),
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("CoreMedia"),
                 .linkedFramework("CoreAudio"),

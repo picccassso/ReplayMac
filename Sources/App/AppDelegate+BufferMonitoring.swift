@@ -94,51 +94,55 @@ extension AppDelegate {
                     }
                 }
 
-                let onlineDisplayIDs = DisplayIdentity.onlineDisplayIDs()
-                let capturedDisplayOffline: Bool
-                if !onlineDisplayIDs.isEmpty {
-                    if self.isDualMode {
-                        let displayID1 = await self.captureManager.capturedDisplayID1
-                        let displayID2 = await self.captureManager.capturedDisplayID2
-                        guard !Task.isCancelled, self.isCaptureRunning else { break }
-                        capturedDisplayOffline =
-                            CaptureHealth.isCapturedDisplayOffline(
+                // Display changes are already handled reactively via
+                // `didChangeScreenParametersNotification`; poll CoreGraphics as
+                // a 5 s backstop (checking again 1 s later if an offline display
+                // is spotted so transient glitches never trigger recovery).
+                if tick % 5 == 0 || consecutiveOfflineDisplayTicks > 0 {
+                    let onlineDisplayIDs = DisplayIdentity.onlineDisplayIDs()
+                    let capturedDisplayOffline: Bool
+                    if !onlineDisplayIDs.isEmpty {
+                        if self.isDualMode {
+                            let displayID1 = await self.captureManager.capturedDisplayID1
+                            let displayID2 = await self.captureManager.capturedDisplayID2
+                            guard !Task.isCancelled, self.isCaptureRunning else { break }
+                            capturedDisplayOffline =
+                                CaptureHealth.isCapturedDisplayOffline(
+                                    isCaptureRunning: self.isCaptureRunning,
+                                    isSessionActive: isSessionActive,
+                                    capturedDisplayID: displayID1,
+                                    onlineDisplayIDs: onlineDisplayIDs
+                                )
+                                || CaptureHealth.isCapturedDisplayOffline(
+                                    isCaptureRunning: self.isCaptureRunning,
+                                    isSessionActive: isSessionActive,
+                                    capturedDisplayID: displayID2,
+                                    onlineDisplayIDs: onlineDisplayIDs
+                                )
+                        } else {
+                            let displayID = await self.captureManager.capturedDisplayID
+                            guard !Task.isCancelled, self.isCaptureRunning else { break }
+                            capturedDisplayOffline = CaptureHealth.isCapturedDisplayOffline(
                                 isCaptureRunning: self.isCaptureRunning,
                                 isSessionActive: isSessionActive,
-                                capturedDisplayID: displayID1,
+                                capturedDisplayID: displayID,
                                 onlineDisplayIDs: onlineDisplayIDs
                             )
-                            || CaptureHealth.isCapturedDisplayOffline(
-                                isCaptureRunning: self.isCaptureRunning,
-                                isSessionActive: isSessionActive,
-                                capturedDisplayID: displayID2,
-                                onlineDisplayIDs: onlineDisplayIDs
-                            )
+                        }
                     } else {
-                        let displayID = await self.captureManager.capturedDisplayID
-                        guard !Task.isCancelled, self.isCaptureRunning else { break }
-                        capturedDisplayOffline = CaptureHealth.isCapturedDisplayOffline(
-                            isCaptureRunning: self.isCaptureRunning,
-                            isSessionActive: isSessionActive,
-                            capturedDisplayID: displayID,
-                            onlineDisplayIDs: onlineDisplayIDs
-                        )
+                        capturedDisplayOffline = false
                     }
-                } else {
-                    capturedDisplayOffline = false
-                }
-                if capturedDisplayOffline {
-                    consecutiveOfflineDisplayTicks += 1
-                    if consecutiveOfflineDisplayTicks >= 2 {
-                        bufferMonitorLogger.warning("Captured display is no longer online; triggering capture recovery.")
-                        self.beginRecoverableCaptureInterruption(reason: "captured display went offline")
-                        break
+                    if capturedDisplayOffline {
+                        consecutiveOfflineDisplayTicks += 1
+                        if consecutiveOfflineDisplayTicks >= 2 {
+                            bufferMonitorLogger.warning("Captured display is no longer online; triggering capture recovery.")
+                            self.beginRecoverableCaptureInterruption(reason: "captured display went offline")
+                            break
+                        }
+                    } else {
+                        consecutiveOfflineDisplayTicks = 0
                     }
-                } else {
-                    consecutiveOfflineDisplayTicks = 0
                 }
-
-                self.applyEffectiveAudioVolumes()
 
                 // A microphone that dies without posting a configuration change
                 // — the engine wedging on a device that went away mid-call —
@@ -147,11 +151,9 @@ extension AppDelegate {
                 // capture watchdog above this recovers in place.
                 self.micAudioCapture.restartIfStalled(timeout: 10, isSessionActive: isSessionActive)
 
-                // Camera permission revoked mid-recording: tear the session
-                // down (drops the green in-use indicator) and drop the stored
-                // camera frame; the compositor omits the overlay from then on
-                // and the recording continues without it.
-                if self.cameraCapture.isRunning, CameraCapture.authorizationStatus() != .authorized {
+                // Camera permission revoked mid-recording: checked every 5 s to
+                // avoid polling TCC on every 1 Hz tick.
+                if tick % 5 == 0, self.cameraCapture.isRunning, CameraCapture.authorizationStatus() != .authorized {
                     bufferMonitorLogger.warning("Camera access was revoked mid-recording; stopping the camera overlay.")
                     self.cameraCapture.stop()
                     self.frameCompositor.clearCameraFrame()
@@ -203,8 +205,7 @@ extension AppDelegate {
                     dualDisplay2: dualDisplay2Duration,
                     isSeparateDualSave: self.isSeparateDualSaveMode
                 )
-                self.menuBarState.updateRecordingElapsed()
-                self.menuBarState.setBufferedSeconds(bufferedSeconds)
+                self.menuBarState.updateMonitoringMetrics(bufferedSeconds: bufferedSeconds, at: now)
                 self.statusItemController.refreshPresentation()
 
                 if self.companionServer.isRunning, self.companionServer.connectedClientsCount > 0 {

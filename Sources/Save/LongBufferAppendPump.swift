@@ -1,24 +1,29 @@
+import DequeModule
 import Foundation
+import Synchronization
 
 public struct LongBufferAppendStats: Sendable {
     public let pendingSamples: Int
     public let droppedSamples: Int
 }
 
-public final class LongBufferAppendPump: @unchecked Sendable {
-    private enum PendingSample {
+public final class LongBufferAppendPump: Sendable {
+    private enum PendingSample: Sendable {
         case video(LongBufferSample)
         case systemAudio(LongBufferSample)
         case microphone(LongBufferSample)
     }
 
+    private struct State {
+        var pendingSamples: Deque<PendingSample> = []
+        var isDraining = false
+        var drainGeneration = 0
+        var droppedSamples = 0
+    }
+
     private let recorders: [LongBufferRecorder]
-    private let queue = DispatchQueue(label: "com.replaycap.long-buffer.append-pump", qos: .userInitiated)
     private let maxPendingSamples: Int
-    private var pendingSamples: [PendingSample] = []
-    private var isDraining = false
-    private var drainGeneration = 0
-    private var droppedSamples = 0
+    private let state = Mutex(State())
 
     public init(recorder: LongBufferRecorder, maxPendingSamples: Int = 240) {
         self.recorders = [recorder]
@@ -43,20 +48,19 @@ public final class LongBufferAppendPump: @unchecked Sendable {
     }
 
     public func reset() {
-        queue.async { [weak self] in
-            guard let self else { return }
-            self.pendingSamples.removeAll(keepingCapacity: true)
-            self.isDraining = false
-            self.drainGeneration += 1
-            self.droppedSamples = 0
+        state.withLock { state in
+            state.pendingSamples.removeAll(keepingCapacity: true)
+            state.isDraining = false
+            state.drainGeneration += 1
+            state.droppedSamples = 0
         }
     }
 
     public func snapshot() -> LongBufferAppendStats {
-        queue.sync {
+        state.withLock { state in
             LongBufferAppendStats(
-                pendingSamples: pendingSamples.count,
-                droppedSamples: droppedSamples
+                pendingSamples: state.pendingSamples.count,
+                droppedSamples: state.droppedSamples
             )
         }
     }
@@ -67,52 +71,51 @@ public final class LongBufferAppendPump: @unchecked Sendable {
     /// passed to each recorder just to be dropped there.
     private func enqueue(_ sample: PendingSample) {
         guard recorders.contains(where: \.acceptsSamples) else { return }
-        queue.async { [weak self] in
-            guard let self else { return }
-            if self.pendingSamples.count >= self.maxPendingSamples {
-                self.pendingSamples.removeFirst()
-                self.droppedSamples += 1
+
+        let generationToStart: Int? = state.withLock { state in
+            if state.pendingSamples.count >= maxPendingSamples {
+                _ = state.pendingSamples.popFirst()
+                state.droppedSamples += 1
             }
+            state.pendingSamples.append(sample)
+            guard !state.isDraining else { return nil }
+            state.isDraining = true
+            return state.drainGeneration
+        }
 
-            self.pendingSamples.append(sample)
-            self.startDrainIfNeeded()
+        if let generation = generationToStart {
+            startDrainLoop(generation: generation)
         }
     }
 
-    private func startDrainIfNeeded() {
-        guard !isDraining else { return }
-        guard !pendingSamples.isEmpty else { return }
-        isDraining = true
-        drainNext(generation: drainGeneration)
-    }
-
-    private func drainNext(generation: Int) {
-        guard generation == drainGeneration else { return }
-        guard !pendingSamples.isEmpty else {
-            isDraining = false
-            return
-        }
-
-        let sample = pendingSamples.removeFirst()
+    private func startDrainLoop(generation: Int) {
         let recorders = self.recorders
-        Task { [weak self] in
-            switch sample {
-            case .video(let sample):
-                for recorder in recorders {
-                    await recorder.appendVideo(sample)
+        Task.detached(priority: .userInitiated) { [weak self] in
+            while let self {
+                let nextSample: PendingSample? = self.state.withLock { state in
+                    guard state.drainGeneration == generation else { return nil }
+                    guard let sample = state.pendingSamples.popFirst() else {
+                        state.isDraining = false
+                        return nil
+                    }
+                    return sample
                 }
-            case .systemAudio(let sample):
-                for recorder in recorders {
-                    await recorder.appendSystemAudio(sample)
-                }
-            case .microphone(let sample):
-                for recorder in recorders {
-                    await recorder.appendMicrophone(sample)
-                }
-            }
+                guard let nextSample else { return }
 
-            self?.queue.async { [weak self] in
-                self?.drainNext(generation: generation)
+                switch nextSample {
+                case .video(let sample):
+                    for recorder in recorders where recorder.acceptsSamples {
+                        await recorder.appendVideo(sample)
+                    }
+                case .systemAudio(let sample):
+                    for recorder in recorders where recorder.acceptsSamples {
+                        await recorder.appendSystemAudio(sample)
+                    }
+                case .microphone(let sample):
+                    for recorder in recorders where recorder.acceptsSamples {
+                        await recorder.appendMicrophone(sample)
+                    }
+                }
             }
         }
     }

@@ -66,6 +66,32 @@ final class MicChannelConversionTests: XCTestCase {
         }
     }
 
+    /// A 48 kHz mono Float32 mic already matches the output layout and rate, so
+    /// it bypasses both the fold buffer and AVAudioConverter without copying.
+    func testNative48kHzMonoPassesThroughWithoutFoldingOrResampling() throws {
+        let inputFormat = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        let conversion = try XCTUnwrap(MicCapture.makeConversion(inputFormat: inputFormat, outputChannels: 1))
+        XCTAssertNil(conversion.fold)
+
+        let frames: AVAudioFrameCount = 512
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: frames))
+        buffer.frameLength = frames
+        let data = try XCTUnwrap(buffer.floatChannelData)[0]
+        for frame in 0..<Int(frames) {
+            data[frame] = Float(frame) / Float(frames) * 0.5
+        }
+
+        let output = try XCTUnwrap(MicCapture.convert(
+            buffer,
+            fold: conversion.fold,
+            converter: conversion.converter,
+            output: conversion.output
+        ))
+        XCTAssertTrue(output === buffer)
+        let outData = try XCTUnwrap(output.floatChannelData)[0]
+        XCTAssertEqual(outData[256], 0.25, accuracy: 1e-6)
+    }
+
     /// Peak level of each output channel after converting 0.1 s of a 0.5
     /// amplitude tone placed on one input channel.
     private func convertTone(

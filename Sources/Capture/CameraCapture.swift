@@ -287,8 +287,6 @@ public final class CameraCapture: @unchecked Sendable {
         session.addInput(input)
 
         let output = AVCaptureVideoDataOutput()
-        // 32BGRA: the compositor reads camera frames through Core Image.
-        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         // Drop late frames instead of queueing them: the overlay only ever
         // needs the newest frame.
         output.alwaysDiscardsLateVideoFrames = true
@@ -299,6 +297,14 @@ public final class CameraCapture: @unchecked Sendable {
             )
         }
         session.addOutput(output)
+
+        // Prefer native 8-bit 4:2:0 full-range (matching the compositor canvas
+        // and avoiding an RGB expansion on every frame), falling back to 32BGRA
+        // for webcams that do not expose 420f.
+        let preferredPixelFormat: OSType = output.availableVideoPixelFormatTypes.contains(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)
+            ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+            : kCVPixelFormatType_32BGRA
+        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: preferredPixelFormat]
 
         if let connection = output.connection(with: .video) {
             // Cap the camera at 30 fps regardless of the preset. On macOS the

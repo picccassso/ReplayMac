@@ -269,6 +269,16 @@ public final class VideoEncoder: @unchecked Sendable {
     /// was submitted.
     @discardableResult
     func refreshIfIdle(now: CMTime) -> Bool {
+        // Fast-path check without `submitLock`: while live capture delivers
+        // frames at 60 fps, the idle timer never contends with `videoQueue`.
+        stateLock.lock()
+        let possiblyIdle = compressionSession != nil
+            && !idleRefreshSuspended
+            && lastSubmittedPixelBuffer != nil
+            && IdleFrameRefreshPolicy.shouldRefresh(lastSubmitTime: lastSubmitClockTime, now: now)
+        stateLock.unlock()
+        guard possiblyIdle else { return false }
+
         submitLock.lock()
         defer { submitLock.unlock() }
 

@@ -27,6 +27,7 @@ struct HomeView: View {
     /// Natural width of "Stop Buffer", so the button can grow from a circle to a pill.
     @State private var stopLabelWidth: CGFloat = 72
     @State private var copiedScreenshotID: UUID?
+    @State private var existingRecentClips: [RecentClip] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var controls: ReplayControls { windowState.controls }
@@ -61,7 +62,16 @@ struct HomeView: View {
             .animation(stateAnimation, value: menuBar.isSessionRecording)
             .animation(stateAnimation, value: companionServer.connectedClientsCount)
         }
-        .onAppear(perform: reloadShortcuts)
+        .onAppear {
+            reloadShortcuts()
+            refreshVisibleRecentClips()
+        }
+        .onChange(of: windowState.recentClips.map(\.id)) { _, _ in
+            refreshVisibleRecentClips()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshVisibleRecentClips()
+        }
     }
 
     // MARK: Status
@@ -223,12 +233,13 @@ struct HomeView: View {
     // MARK: Session history
 
     /// Renamed, moved or deleted clips drop out rather than offering a dead Trim button.
-    private var visibleRecentClips: [RecentClip] {
-        windowState.recentClips.filter { FileManager.default.fileExists(atPath: $0.url.path) }
+    /// Cached outside `body` so 1 Hz status updates never run synchronous disk checks.
+    private func refreshVisibleRecentClips() {
+        existingRecentClips = windowState.recentClips.filter { FileManager.default.fileExists(atPath: $0.url.path) }
     }
 
     private var sessionHistory: some View {
-        let clips = visibleRecentClips
+        let clips = existingRecentClips
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("This Session")

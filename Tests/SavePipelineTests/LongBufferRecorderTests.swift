@@ -617,6 +617,48 @@ final class LongBufferRecorderTests: XCTestCase {
         await recorder.stop(deleteSegments: true)
     }
 
+    func testPumpDrainsBurstInOrderAndRecoversAfterReset() async throws {
+        let outputDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: outputDirectory) }
+
+        let recorder = makeFileBackedRecorder { _, _, _, _, _, _ in throw TestError.simulatedExportFailure }
+        let pump = LongBufferAppendPump(recorder: recorder, maxPendingSamples: 64)
+        await recorder.configure(enabled: true, maxDurationSeconds: 300, outputDirectory: outputDirectory)
+
+        for index in 0..<25 {
+            pump.enqueueVideo(try makeVideoSample(pts: Double(index + 1)))
+        }
+
+        // Wait for the persistent drain loop to process the entire burst.
+        for _ in 0..<500 {
+            let duration = await recorder.recordedDurationSeconds()
+            if duration >= 24 && pump.snapshot().pendingSamples == 0 {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let recorded = await recorder.recordedDurationSeconds()
+        XCTAssertGreaterThanOrEqual(recorded, 24)
+        XCTAssertEqual(pump.snapshot().pendingSamples, 0)
+
+        // Resetting clears state and leaves the pump ready for a fresh burst.
+        pump.reset()
+        XCTAssertEqual(pump.snapshot().pendingSamples, 0)
+        XCTAssertEqual(pump.snapshot().droppedSamples, 0)
+
+        pump.enqueueVideo(try makeVideoSample(pts: 50))
+        for _ in 0..<500 {
+            if await recorder.recordedDurationSeconds() >= 49 {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let afterReset = await recorder.recordedDurationSeconds()
+        XCTAssertGreaterThanOrEqual(afterReset, 49)
+        await recorder.stop(deleteSegments: true)
+    }
+
     private func makeFileBackedRecorder(
         clipExporter: @escaping LongBufferRecorder.ClipExporter
     ) -> LongBufferRecorder {

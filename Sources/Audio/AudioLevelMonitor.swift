@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 @preconcurrency import CoreMedia
 
@@ -20,7 +21,12 @@ public final class AudioLevelMonitor: @unchecked Sendable {
     private var microphone = LevelState()
     private var lastSnapshotAt: TimeInterval?
 
-    private init() {}
+    /// Window after a `snapshot()` call during which incoming audio buffers
+    /// compute live RMS levels. Matches `AudioLevelPreview`'s reader timeout so
+    /// background recording skips all VU math whenever no meter UI is open.
+    static let activeReaderWindow: TimeInterval = 2.0
+
+    internal init() {}
 
     public func recordSystemAudio(_ sampleBuffer: CMSampleBuffer) {
         record(sampleBuffer, source: .systemAudio)
@@ -82,15 +88,25 @@ public final class AudioLevelMonitor: @unchecked Sendable {
     }
 
     private func record(_ sampleBuffer: CMSampleBuffer, source: Source) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard hasActiveReader(now: now) else {
+            return
+        }
         guard let level = Self.normalizedLevel(for: sampleBuffer) else {
             return
         }
-        record(level: level, source: source)
+        record(level: level, source: source, now: now)
     }
 
-    private func record(level: Double, source: Source) {
-        let now = ProcessInfo.processInfo.systemUptime
+    private func hasActiveReader(now: TimeInterval) -> Bool {
+        lock.lock()
+        let lastRead = lastSnapshotAt
+        lock.unlock()
+        guard let lastRead else { return false }
+        return (now - lastRead) < Self.activeReaderWindow
+    }
 
+    private func record(level: Double, source: Source, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         lock.lock()
         switch source {
         case .systemAudio:
@@ -137,27 +153,25 @@ public final class AudioLevelMonitor: @unchecked Sendable {
             return nil
         }
 
+        var lengthAtOffset = 0
         var dataPointer: UnsafeMutablePointer<Int8>?
         guard CMBlockBufferGetDataPointer(
             dataBuffer,
             atOffset: 0,
-            lengthAtOffsetOut: nil,
+            lengthAtOffsetOut: &lengthAtOffset,
             totalLengthOut: nil,
             dataPointerOut: &dataPointer
-        ) == noErr, let dataPointer else {
+        ) == noErr, let dataPointer, lengthAtOffset >= totalBytes else {
             return nil
         }
 
-        let sumOfSquares = dataPointer.withMemoryRebound(to: Float.self, capacity: floatCount) { samples in
-            var sum = 0.0
-            for index in 0..<floatCount {
-                let sample = Double(samples[index])
-                sum += sample * sample
-            }
-            return sum
+        let rms: Float = dataPointer.withMemoryRebound(to: Float.self, capacity: floatCount) { samples in
+            var value: Float = 0
+            vDSP_rmsqv(samples, 1, &value, vDSP_Length(floatCount))
+            return value
         }
 
-        return sqrt(sumOfSquares / Double(floatCount))
+        return Double(rms)
     }
 
     private static func normalizedLevel(for sampleBuffer: CMSampleBuffer) -> Double? {

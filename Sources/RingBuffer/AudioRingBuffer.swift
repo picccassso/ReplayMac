@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 @preconcurrency import CoreMedia
 import DequeModule
@@ -66,7 +67,17 @@ public final class AudioRingBuffer: @unchecked Sendable {
     /// saved against.
     public func retainHistory(coveredBy videoBuffers: [VideoRingBuffer]) {
         setRetentionFloor {
-            videoBuffers.compactMap(\.oldestPTS).min()
+            var minimum: Double?
+            for buffer in videoBuffers {
+                if let oldest = buffer.oldestPTS {
+                    if let current = minimum {
+                        if oldest < current { minimum = oldest }
+                    } else {
+                        minimum = oldest
+                    }
+                }
+            }
+            return minimum
         }
     }
 
@@ -150,11 +161,14 @@ public final class AudioRingBuffer: @unchecked Sendable {
         defer { lock.unlock() }
 
         let startingBytes = _currentMemoryBytes
+        var cachedFloor: Double??
         while true {
             guard let oldest = deque.first, let newest = deque.last else { break }
             let duration = newest.pts - oldest.pts
             guard duration > maxSeconds else { break }
-            guard deque.count > 1, oldestIsBelowRetentionFloor() else { break }
+            guard deque.count > 1 else { break }
+            let floor = resolveRetentionFloor(cache: &cachedFloor)
+            guard oldestIsBelowRetentionFloor(floor) else { break }
             evictOldest()
         }
         return max(0, startingBytes - _currentMemoryBytes)
@@ -163,14 +177,18 @@ public final class AudioRingBuffer: @unchecked Sendable {
     // MARK: - Private
 
     private func evictIfNeeded() {
+        var cachedFloor: Double??
         while true {
             guard let oldest = deque.first, let newest = deque.last else { break }
             let duration = newest.pts - oldest.pts
-            if duration > _timeCap, deque.count > 1, oldestIsBelowRetentionFloor() {
-                evictOldest()
-            } else {
-                break
+            if duration > _timeCap, deque.count > 1 {
+                let floor = resolveRetentionFloor(cache: &cachedFloor)
+                if oldestIsBelowRetentionFloor(floor) {
+                    evictOldest()
+                    continue
+                }
             }
+            break
         }
 
         while _currentMemoryBytes > _memoryCap {
@@ -179,11 +197,20 @@ public final class AudioRingBuffer: @unchecked Sendable {
         }
     }
 
+    private func resolveRetentionFloor(cache: inout Double??) -> Double? {
+        if let existing = cache {
+            return existing
+        }
+        let computed = _retentionFloor?()
+        cache = computed
+        return computed
+    }
+
     /// True when the oldest sample ends before the retention floor, so
     /// dropping it cannot cut into audio a clip may still need. The next
     /// sample's start stands in for the oldest one's end.
-    private func oldestIsBelowRetentionFloor() -> Bool {
-        guard let floor = _retentionFloor?() else { return true }
+    private func oldestIsBelowRetentionFloor(_ floor: Double?) -> Bool {
+        guard let floor else { return true }
         guard deque.count > 1 else { return false }
         return deque[deque.index(after: deque.startIndex)].pts <= floor
     }
@@ -201,6 +228,9 @@ private struct StoredAudio {
         /// Float PCM held as 16-bit integers, with what is needed to rebuild
         /// the buffer it came from.
         case compact(samples: [Int16], format: CMFormatDescription, frameCount: CMItemCount, timing: CMSampleTimingInfo)
+        /// All-zero float PCM (e.g. muted mic or silent desktop) stored without
+        /// allocating sample memory and rebuilt as exact silence on save.
+        case silent(sampleCount: Int, format: CMFormatDescription, frameCount: CMItemCount, timing: CMSampleTimingInfo)
         /// Any other buffer, kept as it arrived.
         case original(CMSampleBuffer)
     }
@@ -234,6 +264,36 @@ private struct StoredAudio {
         switch payload {
         case .original(let sample):
             return sample
+        case .silent(let sampleCount, let format, let frameCount, let timing):
+            let byteCount = sampleCount * MemoryLayout<Float>.size
+            var blockBuffer: CMBlockBuffer?
+            guard CMBlockBufferCreateWithMemoryBlock(
+                allocator: kCFAllocatorDefault,
+                memoryBlock: nil,
+                blockLength: byteCount,
+                blockAllocator: kCFAllocatorDefault,
+                customBlockSource: nil,
+                offsetToData: 0,
+                dataLength: byteCount,
+                flags: kCMBlockBufferAssureMemoryNowFlag,
+                blockBufferOut: &blockBuffer
+            ) == noErr, let blockBuffer else {
+                return nil
+            }
+            guard CMBlockBufferFillDataBytes(
+                with: 0,
+                blockBuffer: blockBuffer,
+                offsetIntoDestination: 0,
+                dataLength: byteCount
+            ) == noErr else {
+                return nil
+            }
+            return Self.wrapSampleBuffer(
+                blockBuffer: blockBuffer,
+                format: format,
+                frameCount: frameCount,
+                timing: timing
+            )
         case .compact(let samples, let format, let frameCount, let timing):
             let byteCount = samples.count * MemoryLayout<Float>.size
             var blockBuffer: CMBlockBuffer?
@@ -257,32 +317,49 @@ private struct StoredAudio {
             ) == noErr, let dataPointer else {
                 return nil
             }
-            dataPointer.withMemoryRebound(to: Float.self, capacity: samples.count) { floats in
-                for index in samples.indices {
-                    floats[index] = Float(samples[index]) / Self.fullScale
+            samples.withUnsafeBufferPointer { source in
+                guard let base = source.baseAddress else { return }
+                dataPointer.withMemoryRebound(to: Float.self, capacity: samples.count) { floats in
+                    let count = vDSP_Length(samples.count)
+                    vDSP_vflt16(base, 1, floats, 1, count)
+                    var scale = Self.fullScale
+                    vDSP_vsdiv(floats, 1, &scale, floats, 1, count)
                 }
             }
-
-            var timing = timing
-            var sampleBuffer: CMSampleBuffer?
-            guard CMSampleBufferCreate(
-                allocator: kCFAllocatorDefault,
-                dataBuffer: blockBuffer,
-                dataReady: true,
-                makeDataReadyCallback: nil,
-                refcon: nil,
-                formatDescription: format,
-                sampleCount: frameCount,
-                sampleTimingEntryCount: 1,
-                sampleTimingArray: &timing,
-                sampleSizeEntryCount: 0,
-                sampleSizeArray: nil,
-                sampleBufferOut: &sampleBuffer
-            ) == noErr else {
-                return nil
-            }
-            return sampleBuffer
+            return Self.wrapSampleBuffer(
+                blockBuffer: blockBuffer,
+                format: format,
+                frameCount: frameCount,
+                timing: timing
+            )
         }
+    }
+
+    private static func wrapSampleBuffer(
+        blockBuffer: CMBlockBuffer,
+        format: CMFormatDescription,
+        frameCount: CMItemCount,
+        timing: CMSampleTimingInfo
+    ) -> CMSampleBuffer? {
+        var timing = timing
+        var sampleBuffer: CMSampleBuffer?
+        guard CMSampleBufferCreate(
+            allocator: kCFAllocatorDefault,
+            dataBuffer: blockBuffer,
+            dataReady: true,
+            makeDataReadyCallback: nil,
+            refcon: nil,
+            formatDescription: format,
+            sampleCount: frameCount,
+            sampleTimingEntryCount: 1,
+            sampleTimingArray: &timing,
+            sampleSizeEntryCount: 0,
+            sampleSizeArray: nil,
+            sampleBufferOut: &sampleBuffer
+        ) == noErr else {
+            return nil
+        }
+        return sampleBuffer
     }
 
     /// The 16-bit form of `sample`, or nil when it is not a buffer this can
@@ -318,17 +395,99 @@ private struct StoredAudio {
             return nil
         }
 
-        var floats = [Float](repeating: 0, count: floatCount)
-        let copyStatus = floats.withUnsafeMutableBytes { destination in
-            CMBlockBufferCopyDataBytes(dataBuffer, atOffset: 0, dataLength: byteCount, destination: destination.baseAddress!)
+        // Fast path: read contiguous, aligned block-buffer memory directly
+        // without allocating an intermediate `[Float]` copy.
+        if CMBlockBufferIsRangeContiguous(dataBuffer, atOffset: 0, length: byteCount) {
+            var lengthAtOffset = 0
+            var dataPointer: UnsafeMutablePointer<Int8>?
+            if CMBlockBufferGetDataPointer(
+                dataBuffer,
+                atOffset: 0,
+                lengthAtOffsetOut: &lengthAtOffset,
+                totalLengthOut: nil,
+                dataPointerOut: &dataPointer
+            ) == noErr,
+               let dataPointer,
+               lengthAtOffset >= byteCount,
+               Int(bitPattern: dataPointer) % MemoryLayout<Float>.alignment == 0 {
+                return dataPointer.withMemoryRebound(to: Float.self, capacity: floatCount) { floats in
+                    compactFloats(
+                        UnsafeBufferPointer(start: floats, count: floatCount),
+                        format: format,
+                        frameCount: frameCount,
+                        timing: timing
+                    )
+                }
+            }
         }
-        guard copyStatus == noErr else { return nil }
 
+        // Fallback for non-contiguous or unaligned block buffers.
+        return withUnsafeTemporaryAllocation(of: Float.self, capacity: floatCount) { destination in
+            guard let base = destination.baseAddress else { return nil }
+            let copyStatus = CMBlockBufferCopyDataBytes(
+                dataBuffer,
+                atOffset: 0,
+                dataLength: byteCount,
+                destination: base
+            )
+            guard copyStatus == noErr else { return nil }
+            return compactFloats(
+                UnsafeBufferPointer(start: base, count: floatCount),
+                format: format,
+                frameCount: frameCount,
+                timing: timing
+            )
+        }
+    }
+
+    private static func compactFloats(
+        _ floats: UnsafeBufferPointer<Float>,
+        format: CMFormatDescription,
+        frameCount: CMItemCount,
+        timing: CMSampleTimingInfo
+    ) -> (payload: Payload, byteCount: Int) {
+        let floatCount = floats.count
+        guard let base = floats.baseAddress, floatCount > 0 else {
+            return (.silent(sampleCount: 0, format: format, frameCount: frameCount, timing: timing), 0)
+        }
+
+        let length = vDSP_Length(floatCount)
+        var maxMagnitude: Float = 0
+        vDSP_maxmgv(base, 1, &maxMagnitude, length)
+        var sum: Float = 0
+        vDSP_sve(base, 1, &sum, length)
+
+        if sum.isFinite {
+            if maxMagnitude == 0 {
+                return (
+                    .silent(sampleCount: floatCount, format: format, frameCount: frameCount, timing: timing),
+                    0
+                )
+            }
+
+            var scale = fullScale
+            var lower = -fullScale
+            var upper = fullScale
+            let samples = [Int16](unsafeUninitializedCapacity: floatCount) { buffer, initializedCount in
+                withUnsafeTemporaryAllocation(of: Float.self, capacity: floatCount) { scratch in
+                    let scaled = scratch.baseAddress!
+                    vDSP_vsmul(base, 1, &scale, scaled, 1, length)
+                    vDSP_vclip(scaled, 1, &lower, &upper, scaled, 1, length)
+                    vDSP_vfixr16(scaled, 1, buffer.baseAddress!, 1, length)
+                }
+                initializedCount = floatCount
+            }
+            return (
+                .compact(samples: samples, format: format, frameCount: frameCount, timing: timing),
+                floatCount * MemoryLayout<Int16>.size
+            )
+        }
+
+        // Scalar fallback for rare non-finite glitches (NaN / ±Inf) from a
+        // misbehaving audio device: NaN becomes silence and ±Inf clamps cleanly.
         let samples = [Int16](unsafeUninitializedCapacity: floatCount) { buffer, initializedCount in
             for index in 0..<floatCount {
                 let scaled = (floats[index] * fullScale).rounded()
-                // Anything past full scale is held at it; a non-finite sample
-                // from a misbehaving device becomes silence, not a click.
                 if scaled.isNaN {
                     buffer[index] = 0
                 } else {
@@ -337,7 +496,6 @@ private struct StoredAudio {
             }
             initializedCount = floatCount
         }
-
         return (
             .compact(samples: samples, format: format, frameCount: frameCount, timing: timing),
             floatCount * MemoryLayout<Int16>.size

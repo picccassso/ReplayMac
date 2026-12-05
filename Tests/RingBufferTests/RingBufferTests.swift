@@ -573,6 +573,35 @@ final class RingBufferTests: XCTestCase {
         XCTAssertLessThanOrEqual(buffer.currentMemoryBytes, floatBytes * 5)
     }
 
+    /// All-zero float PCM (muted mic or quiet desktop) is elided to zero sample
+    /// bytes in RAM and comes back out as exact silence with its original
+    /// format, frame count and timing.
+    func testAllZeroFloatPCMIsElidedAndRestoredAsExactSilence() throws {
+        let frames = 960
+        let pts = CMTime(value: 240_000, timescale: 48_000)
+        let silent = try Self.makePCMSampleBuffer(
+            samples: [Float](repeating: 0, count: frames * 2),
+            channels: 2,
+            pts: pts
+        )
+
+        let buffer = AudioRingBuffer(timeCap: 30, memoryCap: 50_000_000)
+        buffer.append(silent)
+
+        XCTAssertEqual(buffer.totalSampleCount, 1)
+        XCTAssertEqual(buffer.currentMemoryBytes, 0)
+
+        let restored = try XCTUnwrap(buffer.samples(last: 1).first)
+        XCTAssertTrue(CFEqual(restored.formatDescription, silent.formatDescription))
+        XCTAssertEqual(CMSampleBufferGetNumSamples(restored), frames)
+        XCTAssertEqual(CMSampleBufferGetPresentationTimeStamp(restored), pts)
+        XCTAssertEqual(CMSampleBufferGetDuration(restored), CMSampleBufferGetDuration(silent))
+
+        let output = try Self.floats(in: restored)
+        XCTAssertEqual(output.count, frames * 2)
+        XCTAssertTrue(output.allSatisfy { $0 == 0 })
+    }
+
     // MARK: - Regression: Non-default buffer duration
 
     func testVideoRingBufferNonDefaultDuration() {

@@ -492,7 +492,7 @@ extension AppDelegate {
     }
 
     func broadcastCompanionSnapshot(isStateChange: Bool = true) {
-        guard companionServer.isRunning else { return }
+        guard companionServer.isRunning, companionServer.connectedClientsCount > 0 else { return }
         let snapshot = buildCompanionStateSnapshot(type: isStateChange ? "state_changed" : "state_snapshot")
         if isStateChange {
             companionServer.broadcastStateChanged(snapshot)

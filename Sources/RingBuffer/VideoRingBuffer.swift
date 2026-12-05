@@ -254,14 +254,14 @@ public final class VideoRingBuffer: @unchecked Sendable {
     }
 
     private func isKeyframe(_ sampleBuffer: CMSampleBuffer) -> Bool {
-        guard let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[String: Any]],
-              let attachment = attachments.first else {
+        guard let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false),
+              CFArrayGetCount(attachments) > 0 else {
             return true
         }
-        if let notSync = attachment[kCMSampleAttachmentKey_NotSync as String] as? Bool {
-            return !notSync
-        }
-        return true
+        let dict = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFDictionary.self)
+        let notSync = CFDictionaryGetValue(dict, Unmanaged.passUnretained(kCMSampleAttachmentKey_NotSync).toOpaque())
+        guard let notSync else { return true }
+        return !CFBooleanGetValue(unsafeBitCast(notSync, to: CFBoolean.self))
     }
 
     private func presentationTimeStamp(of sampleBuffer: CMSampleBuffer) -> Double {

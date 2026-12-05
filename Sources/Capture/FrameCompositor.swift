@@ -77,8 +77,14 @@ public final class FrameCompositor: @unchecked Sendable {
     private var singleDisplayMode = false
     private var targetFrameDuration = CMTime(value: 1, timescale: 60)
     private var pixelBufferPool: CVPixelBufferPool?
+    private var cachedFormatDescription: CMVideoFormatDescription?
     private var _outputHandler: OutputHandler?
-    private let ciContext = CIContext(options: [.cacheIntermediates: false])
+    // 8-bit working format halves internal GPU bandwidth vs macOS's default
+    // 64-bit half-float (`RGBAh`) for our 8-bit SDR compositing canvas.
+    private let ciContext = CIContext(options: [
+        .cacheIntermediates: false,
+        .workingFormat: CIFormat.RGBA8
+    ])
     // Explicit sRGB rather than device RGB, so compositing stays in the same
     // space as the sRGB capture and the BT.709 tags the encoder writes.
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
@@ -146,6 +152,7 @@ public final class FrameCompositor: @unchecked Sendable {
         targetFrameDuration = CMTime(value: 1, timescale: CMTimeScale(max(1, fps)))
 
         pixelBufferPool = Self.makePixelBufferPool(width: totalWidth, height: maxHeight)
+        cachedFormatDescription = nil
         lastOutputPTS = nil
         lastEmitWasCameraRefresh = false
     }
@@ -163,6 +170,7 @@ public final class FrameCompositor: @unchecked Sendable {
         targetFrameDuration = CMTime(value: 1, timescale: CMTimeScale(max(1, fps)))
 
         pixelBufferPool = Self.makePixelBufferPool(width: width, height: height)
+        cachedFormatDescription = nil
         lastOutputPTS = nil
         lastEmitWasCameraRefresh = false
     }
@@ -538,14 +546,7 @@ public final class FrameCompositor: @unchecked Sendable {
     private func makeSampleBuffer(from outBuffer: CVPixelBuffer, presentationTimeStamp pts: CMTime, sourceDuration: CMTime) -> CMSampleBuffer? {
         let duration = sourceDuration.isValid ? sourceDuration : CMTime(value: 1, timescale: 60)
 
-        var formatDescription: CMVideoFormatDescription?
-        CMVideoFormatDescriptionCreateForImageBuffer(
-            allocator: kCFAllocatorDefault,
-            imageBuffer: outBuffer,
-            formatDescriptionOut: &formatDescription
-        )
-
-        guard let formatDesc = formatDescription else { return nil }
+        guard let formatDesc = formatDescription(for: outBuffer) else { return nil }
 
         var timingInfo = CMSampleTimingInfo(
             duration: duration,
@@ -563,6 +564,37 @@ public final class FrameCompositor: @unchecked Sendable {
         )
 
         return sampleBuffer
+    }
+
+    private func formatDescription(for pixelBuffer: CVPixelBuffer) -> CMVideoFormatDescription? {
+        let width = Int32(CVPixelBufferGetWidth(pixelBuffer))
+        let height = Int32(CVPixelBufferGetHeight(pixelBuffer))
+
+        lock.lock()
+        if let cached = cachedFormatDescription {
+            let dimensions = CMVideoFormatDescriptionGetDimensions(cached)
+            if dimensions.width == width && dimensions.height == height {
+                lock.unlock()
+                return cached
+            }
+        }
+        lock.unlock()
+
+        var created: CMVideoFormatDescription?
+        guard CMVideoFormatDescriptionCreateForImageBuffer(
+            allocator: kCFAllocatorDefault,
+            imageBuffer: pixelBuffer,
+            formatDescriptionOut: &created
+        ) == noErr, let created else {
+            return nil
+        }
+
+        lock.lock()
+        if compositeWidth == Int(width) && compositeHeight == Int(height) {
+            cachedFormatDescription = created
+        }
+        lock.unlock()
+        return created
     }
 
     private func singleDisplayComposite(
@@ -774,6 +806,7 @@ public final class FrameCompositor: @unchecked Sendable {
         defer { emitLock.unlock() }
         lock.lock()
         pixelBufferPool = nil
+        cachedFormatDescription = nil
         compositeWidth = 0
         compositeHeight = 0
         lock.unlock()

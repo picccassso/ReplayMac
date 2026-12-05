@@ -14,11 +14,13 @@ public final class MenuBarState: ObservableObject {
     @Published public private(set) var isRecording = false
     @Published public private(set) var isSessionRecording = false
     @Published public private(set) var saveStatus: SaveStatus = .idle
-    @Published public private(set) var recordingElapsedSeconds: TimeInterval = 0
-    @Published public private(set) var extendedBufferElapsedSeconds: TimeInterval = 0
-    @Published public private(set) var sessionElapsedSeconds: TimeInterval = 0
-    @Published public private(set) var bufferedSeconds: TimeInterval = 0
-    @Published public private(set) var bufferMemoryBytes: Int = 0
+    /// High-frequency metrics are kept un-@Published so steady-state 1 Hz ticks
+    /// only notify SwiftUI when a displayed value actually changes (see `DisplayKey`).
+    public private(set) var recordingElapsedSeconds: TimeInterval = 0
+    public private(set) var extendedBufferElapsedSeconds: TimeInterval = 0
+    public private(set) var sessionElapsedSeconds: TimeInterval = 0
+    public private(set) var bufferedSeconds: TimeInterval = 0
+    public private(set) var bufferMemoryBytes: Int = 0
     @Published public private(set) var availableUpdate: AvailableUpdate?
     @Published public private(set) var capturedDisplayName: String?
     @Published public private(set) var isUsingFallbackDisplay = false
@@ -29,12 +31,31 @@ public final class MenuBarState: ObservableObject {
     /// Fires when the buffer, session, captured display or mute state shown to the user changes.
     public var onDisplayedStateChanged: (@MainActor () -> Void)?
 
+    private struct DisplayKey: Equatable {
+        let displayedRecordingSeconds: Int
+        let displayedExtendedSeconds: Int
+        let displayedSessionSeconds: Int
+        let clampedBufferedSeconds: Int
+        let hasMinimumQuickBuffer: Bool
+        let isQuickBufferReady: Bool
+        let formattedBufferMemory: String
+    }
+
+    private var lastPublishedDisplayKey: DisplayKey?
     private var saveStatusResetTask: Task<Void, Never>?
     private var recordingStartedAt: Date?
     private var extendedBufferStartedAt: Date?
     private var sessionStartedAt: Date?
 
-    public init() {}
+    public init() {
+        lastPublishedDisplayKey = makeDisplayKey(
+            recordingElapsedSeconds: 0,
+            extendedBufferElapsedSeconds: 0,
+            sessionElapsedSeconds: 0,
+            bufferedSeconds: 0,
+            bufferMemoryBytes: 0
+        )
+    }
 
     public var isSaveInProgress: Bool {
         saveStatus == .saving
@@ -70,29 +91,65 @@ public final class MenuBarState: ObservableObject {
         }
         guard self.isRecording != isRecording else { return }
         self.isRecording = isRecording
+        syncDisplayKey()
         onDisplayedStateChanged?()
     }
 
     public func updateRecordingElapsed(at date: Date = Date()) {
-        if isRecording, let recordingStartedAt {
-            recordingElapsedSeconds = max(0, date.timeIntervalSince(recordingStartedAt))
-        }
-        if let extendedBufferStartedAt {
-            extendedBufferElapsedSeconds = max(0, date.timeIntervalSince(extendedBufferStartedAt))
-        }
-        if isSessionRecording, let sessionStartedAt {
-            sessionElapsedSeconds = max(0, date.timeIntervalSince(sessionStartedAt))
-        }
+        let nextRecording = (isRecording ? recordingStartedAt.map { max(0, date.timeIntervalSince($0)) } : nil)
+            ?? recordingElapsedSeconds
+        let nextExtended = extendedBufferStartedAt.map { max(0, date.timeIntervalSince($0)) }
+            ?? extendedBufferElapsedSeconds
+        let nextSession = (isSessionRecording ? sessionStartedAt.map { max(0, date.timeIntervalSince($0)) } : nil)
+            ?? sessionElapsedSeconds
+
+        applyMetricChanges(
+            recordingElapsedSeconds: nextRecording,
+            extendedBufferElapsedSeconds: nextExtended,
+            sessionElapsedSeconds: nextSession,
+            bufferedSeconds: bufferedSeconds,
+            bufferMemoryBytes: bufferMemoryBytes
+        )
+    }
+
+    /// Updates elapsed timers and buffered duration together so a 1 Hz
+    /// monitoring tick emits at most one SwiftUI `objectWillChange` while
+    /// filling and zero once the displayed values reach steady state.
+    public func updateMonitoringMetrics(bufferedSeconds: TimeInterval, at date: Date = Date()) {
+        let nextRecording = (isRecording ? recordingStartedAt.map { max(0, date.timeIntervalSince($0)) } : nil)
+            ?? recordingElapsedSeconds
+        let nextExtended = extendedBufferStartedAt.map { max(0, date.timeIntervalSince($0)) }
+            ?? extendedBufferElapsedSeconds
+        let nextSession = (isSessionRecording ? sessionStartedAt.map { max(0, date.timeIntervalSince($0)) } : nil)
+            ?? sessionElapsedSeconds
+
+        applyMetricChanges(
+            recordingElapsedSeconds: nextRecording,
+            extendedBufferElapsedSeconds: nextExtended,
+            sessionElapsedSeconds: nextSession,
+            bufferedSeconds: max(0, bufferedSeconds),
+            bufferMemoryBytes: bufferMemoryBytes
+        )
     }
 
     public func setExtendedBufferRecording(_ isRecording: Bool, at date: Date = Date()) {
+        let nextExtended: TimeInterval
         if isRecording && extendedBufferStartedAt == nil {
             extendedBufferStartedAt = date
-            extendedBufferElapsedSeconds = 0
+            nextExtended = 0
         } else if !isRecording {
             extendedBufferStartedAt = nil
-            extendedBufferElapsedSeconds = 0
+            nextExtended = 0
+        } else {
+            return
         }
+        applyMetricChanges(
+            recordingElapsedSeconds: recordingElapsedSeconds,
+            extendedBufferElapsedSeconds: nextExtended,
+            sessionElapsedSeconds: sessionElapsedSeconds,
+            bufferedSeconds: bufferedSeconds,
+            bufferMemoryBytes: bufferMemoryBytes
+        )
     }
 
     public func setSessionRecording(_ isRecording: Bool, at date: Date = Date()) {
@@ -105,15 +162,101 @@ public final class MenuBarState: ObservableObject {
         }
         guard isSessionRecording != isRecording else { return }
         isSessionRecording = isRecording
+        syncDisplayKey()
         onDisplayedStateChanged?()
     }
 
     public func setBufferedSeconds(_ bufferedSeconds: TimeInterval) {
-        self.bufferedSeconds = max(0, bufferedSeconds)
+        applyMetricChanges(
+            recordingElapsedSeconds: recordingElapsedSeconds,
+            extendedBufferElapsedSeconds: extendedBufferElapsedSeconds,
+            sessionElapsedSeconds: sessionElapsedSeconds,
+            bufferedSeconds: max(0, bufferedSeconds),
+            bufferMemoryBytes: bufferMemoryBytes
+        )
     }
 
     public func setBufferMemoryBytes(_ bytes: Int) {
-        bufferMemoryBytes = max(0, bytes)
+        applyMetricChanges(
+            recordingElapsedSeconds: recordingElapsedSeconds,
+            extendedBufferElapsedSeconds: extendedBufferElapsedSeconds,
+            sessionElapsedSeconds: sessionElapsedSeconds,
+            bufferedSeconds: bufferedSeconds,
+            bufferMemoryBytes: max(0, bytes)
+        )
+    }
+
+    private func applyMetricChanges(
+        recordingElapsedSeconds nextRecording: TimeInterval,
+        extendedBufferElapsedSeconds nextExtended: TimeInterval,
+        sessionElapsedSeconds nextSession: TimeInterval,
+        bufferedSeconds nextBuffered: TimeInterval,
+        bufferMemoryBytes nextMemoryBytes: Int
+    ) {
+        let nextKey = makeDisplayKey(
+            recordingElapsedSeconds: nextRecording,
+            extendedBufferElapsedSeconds: nextExtended,
+            sessionElapsedSeconds: nextSession,
+            bufferedSeconds: nextBuffered,
+            bufferMemoryBytes: nextMemoryBytes
+        )
+        if nextKey != lastPublishedDisplayKey {
+            objectWillChange.send()
+            lastPublishedDisplayKey = nextKey
+        }
+        self.recordingElapsedSeconds = nextRecording
+        self.extendedBufferElapsedSeconds = nextExtended
+        self.sessionElapsedSeconds = nextSession
+        self.bufferedSeconds = nextBuffered
+        self.bufferMemoryBytes = nextMemoryBytes
+    }
+
+    private func syncDisplayKey() {
+        lastPublishedDisplayKey = makeDisplayKey(
+            recordingElapsedSeconds: recordingElapsedSeconds,
+            extendedBufferElapsedSeconds: extendedBufferElapsedSeconds,
+            sessionElapsedSeconds: sessionElapsedSeconds,
+            bufferedSeconds: bufferedSeconds,
+            bufferMemoryBytes: bufferMemoryBytes
+        )
+    }
+
+    private func makeDisplayKey(
+        recordingElapsedSeconds: TimeInterval,
+        extendedBufferElapsedSeconds: TimeInterval,
+        sessionElapsedSeconds: TimeInterval,
+        bufferedSeconds: TimeInterval,
+        bufferMemoryBytes: Int
+    ) -> DisplayKey {
+        let quickCap = TimeInterval(max(1, AppSettings.bufferDurationSeconds))
+        let longEnabled = AppSettings.longBufferEnabled
+        let longCap = TimeInterval(max(1, AppSettings.longBufferDurationSeconds))
+        let recordingCap = longEnabled ? max(quickCap, longCap) : quickCap
+
+        let displayedRec: Int
+        if isSessionRecording {
+            displayedRec = max(0, Int(sessionElapsedSeconds.rounded(.down)))
+        } else {
+            displayedRec = max(0, Int(min(recordingElapsedSeconds, recordingCap).rounded(.down)))
+        }
+        let displayedExt = longEnabled
+            ? max(0, Int(min(extendedBufferElapsedSeconds, longCap).rounded(.down)))
+            : 0
+        let displayedSess = isSessionRecording
+            ? max(0, Int(sessionElapsedSeconds.rounded(.down)))
+            : 0
+        let clampedBuf = max(0, Int(min(bufferedSeconds, quickCap).rounded(.down)))
+        let formattedMemory = ByteCountFormatter.string(fromByteCount: Int64(bufferMemoryBytes), countStyle: .file)
+
+        return DisplayKey(
+            displayedRecordingSeconds: displayedRec,
+            displayedExtendedSeconds: displayedExt,
+            displayedSessionSeconds: displayedSess,
+            clampedBufferedSeconds: clampedBuf,
+            hasMinimumQuickBuffer: bufferedSeconds >= 1.0,
+            isQuickBufferReady: bufferedSeconds >= quickCap,
+            formattedBufferMemory: formattedMemory
+        )
     }
 
     public func setAvailableUpdate(_ update: AvailableUpdate?) {

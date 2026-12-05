@@ -366,15 +366,25 @@ public final class MicCapture: @unchecked Sendable {
             interleaved: true
         ) else { return nil }
 
-        if inputFormat.commonFormat == .pcmFormatFloat32,
-           let fold = AVAudioFormat(
-               commonFormat: .pcmFormatFloat32,
-               sampleRate: inputFormat.sampleRate,
-               channels: outputChannels,
-               interleaved: false
-           ),
-           let converter = AVAudioConverter(from: fold, to: output) {
-            return Conversion(fold: fold, converter: converter, output: output)
+        if inputFormat.commonFormat == .pcmFormatFloat32 {
+            // Skip the intermediate fold allocation when the input already has
+            // the target channel count without a custom discrete layout (for
+            // mono, interleaved and non-interleaved share identical layout).
+            let alreadyMatchedLayout = inputFormat.channelCount == outputChannels
+                && (outputChannels == 1 || (!inputFormat.isInterleaved && inputFormat.channelLayout == nil))
+            if alreadyMatchedLayout,
+               let converter = AVAudioConverter(from: inputFormat, to: output) {
+                return Conversion(fold: nil, converter: converter, output: output)
+            }
+            if let fold = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32,
+                sampleRate: inputFormat.sampleRate,
+                channels: outputChannels,
+                interleaved: false
+            ),
+               let converter = AVAudioConverter(from: fold, to: output) {
+                return Conversion(fold: fold, converter: converter, output: output)
+            }
         }
 
         // Non-float devices are rare; their channels go through the converter.
@@ -448,6 +458,16 @@ public final class MicCapture: @unchecked Sendable {
         if let foldFormat {
             guard let folded = fold(buffer, into: foldFormat) else { return nil }
             source = folded
+        }
+
+        // Fast path: when already 48 kHz Float32 with matching layout (the
+        // common built-in 48 kHz mono mic), reuse the owned tap buffer copy
+        // directly without an AVAudioConverter pass or extra allocation.
+        if source.format.commonFormat == .pcmFormatFloat32,
+           source.format.sampleRate == outputFormat.sampleRate,
+           source.format.channelCount == outputFormat.channelCount,
+           (source.format.channelCount == 1 || source.format.isInterleaved == outputFormat.isInterleaved) {
+            return source
         }
 
         let ratio = outputFormat.sampleRate / source.format.sampleRate

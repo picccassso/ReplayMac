@@ -1,3 +1,4 @@
+import Combine
 import Defaults
 import XCTest
 @testable import UI
@@ -214,5 +215,63 @@ final class MenuBarStateTests: XCTestCase {
 
         state.setRecording(true)
         XCTAssertEqual(state.saveStatus, .idle)
+    }
+
+    func testSteadyStateMonitoringTicksSuppressRedundantObjectWillChange() {
+        let previousDuration = Defaults[.bufferDurationSeconds]
+        let previousLongEnabled = Defaults[.longBufferEnabled]
+        Defaults[.bufferDurationSeconds] = 30
+        Defaults[.longBufferEnabled] = false
+        defer {
+            Defaults[.bufferDurationSeconds] = previousDuration
+            Defaults[.longBufferEnabled] = previousLongEnabled
+        }
+
+        let state = MenuBarState()
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+        state.setRecording(true, at: start)
+
+        var changeCount = 0
+        let cancellable = state.objectWillChange.sink { _ in
+            changeCount += 1
+        }
+        defer { cancellable.cancel() }
+
+        // Filling up emits once per coalesced 1 Hz tick.
+        state.updateMonitoringMetrics(bufferedSeconds: 1, at: start.addingTimeInterval(1))
+        XCTAssertEqual(changeCount, 1)
+
+        state.updateMonitoringMetrics(bufferedSeconds: 30, at: start.addingTimeInterval(30))
+        XCTAssertEqual(changeCount, 2)
+
+        // Once both timers and buffer reach the 30 s cap, further steady-state
+        // ticks advance raw elapsed time without notifying SwiftUI.
+        changeCount = 0
+        for second in 31...45 {
+            state.updateMonitoringMetrics(bufferedSeconds: 30.5, at: start.addingTimeInterval(TimeInterval(second)))
+        }
+        XCTAssertEqual(changeCount, 0)
+        XCTAssertEqual(state.recordingElapsedSeconds, 45)
+        XCTAssertEqual(state.formattedRecordingDuration, "00:30")
+    }
+
+    func testSetBufferMemoryBytesOnlyPublishesWhenFormattedStringChanges() {
+        let state = MenuBarState()
+        state.setBufferMemoryBytes(100_000_000)
+
+        var changeCount = 0
+        let cancellable = state.objectWillChange.sink { _ in
+            changeCount += 1
+        }
+        defer { cancellable.cancel() }
+
+        // Identical formatted memory string ("100 MB") does not invalidate SwiftUI.
+        state.setBufferMemoryBytes(100_000_050)
+        XCTAssertEqual(changeCount, 0)
+        XCTAssertEqual(state.bufferMemoryBytes, 100_000_050)
+
+        // Crossing into a new displayed value publishes once.
+        state.setBufferMemoryBytes(105_000_000)
+        XCTAssertEqual(changeCount, 1)
     }
 }
