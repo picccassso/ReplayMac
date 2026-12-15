@@ -16,15 +16,36 @@ struct CompanionMediaProfile: Equatable, Sendable {
     let codecType: FourCharCode
     let isHDR: Bool
     let isFullRange: Bool
+    let nominalFrameRate: Double
 
     static let maxLongEdge = 1920
     static let maxShortEdge = 1080
+    static let maxFrameRate: Double = 60
+
+    init(
+        width: Int,
+        height: Int,
+        codecType: FourCharCode,
+        isHDR: Bool,
+        isFullRange: Bool,
+        nominalFrameRate: Double = 30
+    ) {
+        self.width = width
+        self.height = height
+        self.codecType = codecType
+        self.isHDR = isHDR
+        self.isFullRange = isFullRange
+        self.nominalFrameRate = nominalFrameRate
+    }
 
     var needsTranscode: Bool {
         if codecType != kCMVideoCodecType_H264 {
             return true
         }
         if isHDR || isFullRange {
+            return true
+        }
+        if nominalFrameRate.isFinite && nominalFrameRate > Self.maxFrameRate + 0.5 {
             return true
         }
         let longEdge = max(width, height)
@@ -55,17 +76,32 @@ struct CompanionMediaProfile: Equatable, Sendable {
     }
 }
 
-/// Prepares and caches 1080p SDR H.264 (High@L4.1, BT.709 Video Range) proxies
-/// for clips that exceed common mobile/tablet hardware decoder limits (e.g.,
-/// 1440p/4K HEVC Level 5.0, 10-bit HDR, or Full-Range video).
+/// Prepares and caches 1080p SDR H.264 (High@L4.1 for ≤30 fps, High@L4.2 for
+/// >30–60 fps, BT.709 Video Range) proxies for clips that exceed common
+/// mobile/tablet hardware decoder limits (e.g., 1440p/4K HEVC Level 5.0+,
+/// 120 fps captures, 10-bit HDR, or Full-Range video).
 ///
-/// Clips that are already H.264 SDR Video-Range ≤ 1080p are returned directly
+/// Clips that are already H.264 SDR Video-Range ≤ 1080p60 are returned directly
 /// without transcoding. Unreadable or non-video files also fall back to the
 /// original URL so tests and edge cases degrade gracefully.
 actor CompanionMediaTranscoder {
-    private static let cacheVersion = "h264_1080p_sdr_v1"
+    private static let cacheVersion = "h264_1080p_sdr_v2"
     private static let maxCachedFiles = 20
     private static let targetBitrate = 8_000_000
+    private static let maxOutputFrameRate = 60
+    /// Minimum spacing between kept video frames when capping bursts above 60 fps.
+    /// Leaves 2 ms of jitter headroom below 1/60 s (16.67 ms) so native 60 fps clips
+    /// are not decimated while 120 fps captures (8.33 ms) cleanly halve to 60 fps.
+    private static let minVideoFrameInterval: Double = (1.0 / Double(maxOutputFrameRate)) - 0.002
+
+    /// H.264 Level 4.1 caps 1080p at ~30.1 fps (245,760 MB/s), causing VideoToolbox
+    /// to reject >30 fps 1080p encodes with kVTParameterErr (-12902). Use Level 4.2
+    /// (522,240 MB/s, up to 1080p64) whenever expected frame rate exceeds 30 fps.
+    static func h264ProfileLevel(forFrameRate frameRate: Int) -> String {
+        frameRate > 30
+            ? (kVTProfileLevel_H264_High_4_2 as String)
+            : AVVideoProfileLevelH264High41
+    }
 
     private let cacheDirectory: URL
     private var inFlight: [String: Task<URL, Never>] = [:]
@@ -172,13 +208,15 @@ actor CompanionMediaTranscoder {
             desc,
             extensionKey: kCMFormatDescriptionExtension_FullRangeVideo
         ) as? Bool) ?? false
+        let nominalFrameRate = Double((try? await videoTrack.load(.nominalFrameRate)) ?? 0)
 
         return CompanionMediaProfile(
             width: width,
             height: height,
             codecType: codecType,
             isHDR: isHDR,
-            isFullRange: isFullRange
+            isFullRange: isFullRange,
+            nominalFrameRate: nominalFrameRate
         )
     }
 
@@ -198,11 +236,24 @@ actor CompanionMediaTranscoder {
             case .noVideoTrack: return "No video track in clip."
             case .cannotAddReaderOutput(let label): return "Cannot add reader output for \(label)."
             case .cannotAddWriterInput(let label): return "Cannot add writer input for \(label)."
-            case .cannotStartReading(let err): return "Cannot start reading: \(err?.localizedDescription ?? "unknown")"
-            case .cannotStartWriting(let err): return "Cannot start writing: \(err?.localizedDescription ?? "unknown")"
-            case .appendFailed(let label, let err): return "Append failed for \(label): \(err?.localizedDescription ?? "unknown")"
-            case .finishFailed(let err): return "Finish writing failed: \(err?.localizedDescription ?? "unknown")"
+            case .cannotStartReading(let err): return "Cannot start reading: \(Self.describe(err))"
+            case .cannotStartWriting(let err): return "Cannot start writing: \(Self.describe(err))"
+            case .appendFailed(let label, let err): return "Append failed for \(label): \(Self.describe(err))"
+            case .finishFailed(let err): return "Finish writing failed: \(Self.describe(err))"
             }
+        }
+
+        private static func describe(_ error: Error?) -> String {
+            guard let error else { return "unknown" }
+            let nsError = error as NSError
+            var parts = ["\(nsError.localizedDescription) [\(nsError.domain):\(nsError.code)]"]
+            if let reason = nsError.localizedFailureReason, !reason.isEmpty {
+                parts.append(reason)
+            }
+            if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError {
+                parts.append("underlying=\(underlying.domain):\(underlying.code)")
+            }
+            return parts.joined(separator: " | ")
         }
     }
 
@@ -210,6 +261,7 @@ actor CompanionMediaTranscoder {
         let label: String
         let output: AVAssetReaderOutput
         let input: AVAssetWriterInput
+        let minFrameInterval: Double?
     }
 
     private final class WriterBox: @unchecked Sendable {
@@ -232,8 +284,9 @@ actor CompanionMediaTranscoder {
         let preferredTransform = (try? await videoTrack.load(.preferredTransform)) ?? .identity
         let nominalFrameRate = (try? await videoTrack.load(.nominalFrameRate)) ?? 30
         let frameRate = nominalFrameRate.isFinite && nominalFrameRate > 0
-            ? min(60, max(1, Int(nominalFrameRate.rounded())))
+            ? min(Self.maxOutputFrameRate, max(1, Int(nominalFrameRate.rounded())))
             : 30
+        let profileLevel = Self.h264ProfileLevel(forFrameRate: frameRate)
 
         let reader = try AVAssetReader(asset: asset)
         let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4)
@@ -256,7 +309,7 @@ actor CompanionMediaTranscoder {
 
         var compressionProperties: [String: Any] = [
             AVVideoAverageBitRateKey: targetBitrate,
-            AVVideoProfileLevelKey: AVVideoProfileLevelH264High41,
+            AVVideoProfileLevelKey: profileLevel,
             AVVideoAllowFrameReorderingKey: false,
             AVVideoExpectedSourceFrameRateKey: frameRate,
             AVVideoMaxKeyFrameIntervalKey: frameRate * 2,
@@ -304,7 +357,14 @@ actor CompanionMediaTranscoder {
         }
         writer.add(videoInput)
 
-        var pipes = [Pipe(label: "video", output: videoOutput, input: videoInput)]
+        var pipes = [
+            Pipe(
+                label: "video",
+                output: videoOutput,
+                input: videoInput,
+                minFrameInterval: Self.minVideoFrameInterval
+            )
+        ]
         for (index, audioTrack) in audioTracks.enumerated() {
             let label = "audio-\(index)"
             let (audioOutput, audioInput) = await makeAudioPipe(for: audioTrack, reader: reader, writer: writer)
@@ -316,7 +376,7 @@ actor CompanionMediaTranscoder {
                 throw TranscodeError.cannotAddWriterInput(label)
             }
             writer.add(audioInput)
-            pipes.append(Pipe(label: label, output: audioOutput, input: audioInput))
+            pipes.append(Pipe(label: label, output: audioOutput, input: audioInput, minFrameInterval: nil))
         }
 
         guard reader.startReading() else {
@@ -409,34 +469,44 @@ actor CompanionMediaTranscoder {
 
     private static func drain(_ pipe: Pipe, writerBox: WriterBox) async throws {
         let queue = DispatchQueue(label: "com.replaycap.companion.transcode.\(pipe.label)", qos: .userInitiated)
-        let finished = LockedFlag()
+        let state = DrainState()
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             pipe.input.requestMediaDataWhenReady(on: queue) {
-                while !finished.value && pipe.input.isReadyForMoreMediaData {
+                while !state.isFinished && pipe.input.isReadyForMoreMediaData {
                     if writerBox.writer.status == .failed {
-                        if finished.markFinished() {
+                        if state.markFinished() {
                             pipe.input.markAsFinished()
                             continuation.resume(throwing: TranscodeError.appendFailed(pipe.label, writerBox.writer.error))
                         }
                         return
                     }
                     if writerBox.writer.status == .cancelled {
-                        if finished.markFinished() {
+                        if state.markFinished() {
                             pipe.input.markAsFinished()
                             continuation.resume(throwing: CancellationError())
                         }
                         return
                     }
                     guard let sampleBuffer = pipe.output.copyNextSampleBuffer() else {
-                        if finished.markFinished() {
+                        if state.markFinished() {
                             pipe.input.markAsFinished()
                             continuation.resume()
                         }
                         return
                     }
+                    if let minInterval = pipe.minFrameInterval {
+                        let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                        if pts.isNumeric {
+                            let seconds = pts.seconds
+                            if let lastPTS = state.lastKeptPTS, (seconds - lastPTS) < minInterval {
+                                continue
+                            }
+                            state.lastKeptPTS = seconds
+                        }
+                    }
                     if !pipe.input.append(sampleBuffer) {
-                        if finished.markFinished() {
+                        if state.markFinished() {
                             pipe.input.markAsFinished()
                             continuation.resume(throwing: TranscodeError.appendFailed(pipe.label, writerBox.writer.error))
                         }
@@ -447,21 +517,22 @@ actor CompanionMediaTranscoder {
         }
     }
 
-    private final class LockedFlag: @unchecked Sendable {
+    private final class DrainState: @unchecked Sendable {
         private let lock = NSLock()
-        private var _value = false
+        private var _isFinished = false
+        var lastKeptPTS: Double?
 
-        var value: Bool {
+        var isFinished: Bool {
             lock.lock()
             defer { lock.unlock() }
-            return _value
+            return _isFinished
         }
 
         func markFinished() -> Bool {
             lock.lock()
             defer { lock.unlock() }
-            if _value { return false }
-            _value = true
+            if _isFinished { return false }
+            _isFinished = true
             return true
         }
     }
