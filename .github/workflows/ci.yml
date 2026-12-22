@@ -167,20 +167,6 @@ jobs:
           # shellcheck disable=SC2086
           swift build --build-tests $RESOLVE_FLAG
 
-          # Pre-patch SPM resource bundle accessors once before caching so build-app.sh
-          # never has to trigger a rebuild on warm cache hits.
-          PATCHED_ACCESSOR=false
-          for accessor in .build/*-apple-macosx/debug/*.build/DerivedSources/resource_bundle_accessor.swift; do
-            if [ -f "$accessor" ] && grep -q 'Bundle\.main\.bundleURL\.appendingPathComponent("[^"/]*\.bundle")' "$accessor"; then
-              sed -i '' 's|Bundle.main.bundleURL.appendingPathComponent("\([^"/]*\)_\1.bundle")|Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/\1_\1.bundle")|g' "$accessor"
-              PATCHED_ACCESSOR=true
-            fi
-          done
-          if [ "$PATCHED_ACCESSOR" = true ]; then
-            # shellcheck disable=SC2086
-            swift build --build-tests $RESOLVE_FLAG
-          fi
-
           python3 - <<'PYCODE'
           import json, os, subprocess
 
@@ -206,15 +192,7 @@ jobs:
           key: spm3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ github.sha }}
 
       - name: Test
-        run: |
-          XCTEST_BUNDLE=".build/debug/ReplayCapPackageTests.xctest"
-          if [ -d "$XCTEST_BUNDLE" ]; then
-            # Xcode 26's xctest runs both XCTest and Swift Testing inside the bundle
-            # directly with zero SwiftPM startup overhead.
-            xcrun xctest "$XCTEST_BUNDLE"
-          else
-            swift test --skip-build
-          fi
+        run: swift test --skip-build
 
       - name: Build App Bundle
         env:
