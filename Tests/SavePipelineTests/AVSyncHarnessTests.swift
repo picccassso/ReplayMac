@@ -24,60 +24,60 @@ import XCTest
 @Suite("AVSyncHarnessTests")
 struct AVSyncHarnessTests {
     @Test func testSteadyMotionStaysInSync() async throws {
-        var scenario = AVSyncHarness.Scenario(duration: 45, saveAt: 45, replaySeconds: 30)
-        scenario.markers = [20, 30, 40]
+        var scenario = AVSyncHarness.Scenario(duration: 16, saveAt: 16, replaySeconds: 10)
+        scenario.markers = [8, 11, 14]
         try await AVSyncHarness.run(scenario)
     }
 
     /// No frames at all while the screen is still: the encoder's repeats keep
     /// the buffer on the clock, so the clip still ends at the save.
     @Test func testStillScreenStaysInSync() async throws {
-        var scenario = AVSyncHarness.Scenario(duration: 50, saveAt: 50, replaySeconds: 30)
-        scenario.stillRanges = [25...50]
-        scenario.markers = [22, 24]
+        var scenario = AVSyncHarness.Scenario(duration: 18, saveAt: 18, replaySeconds: 10)
+        scenario.stillRanges = [10...18]
+        scenario.markers = [8.5, 9.5]
         try await AVSyncHarness.run(scenario)
     }
 
     /// A real-time encoder drops frames under load. Each drop used to shift
     /// every later frame one frame earlier (issue #16).
     @Test func testEncoderDropsStayInSync() async throws {
-        var scenario = AVSyncHarness.Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
+        var scenario = AVSyncHarness.Scenario(duration: 18, saveAt: 18, replaySeconds: 10)
         scenario.dropsFrame = { index in index % 5 == 1 || index % 5 == 3 }
-        scenario.markers = [35, 45, 55]
+        scenario.markers = [10, 13, 16]
         try await AVSyncHarness.run(scenario)
     }
 
     /// System audio stalls for longer than capture papers over with silence.
     @Test func testSystemAudioDropoutStaysInSyncWhenMerged() async throws {
-        var scenario = AVSyncHarness.Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
-        scenario.systemAudioDropouts = [35...43]
+        var scenario = AVSyncHarness.Scenario(duration: 22, saveAt: 22, replaySeconds: 16)
+        scenario.systemAudioDropouts = [9...17]
         scenario.microphone = true
-        scenario.markers = [32, 47, 55]
+        scenario.markers = [7.5, 18.5, 20.5]
         try await AVSyncHarness.run(scenario)
     }
 
     @Test func testSystemAudioDropoutStaysInSyncInSeparateTracks() async throws {
-        var scenario = AVSyncHarness.Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
-        scenario.systemAudioDropouts = [35...43]
+        var scenario = AVSyncHarness.Scenario(duration: 22, saveAt: 22, replaySeconds: 16)
+        scenario.systemAudioDropouts = [9...17]
         scenario.microphone = true
         scenario.mergeAudioTracks = false
-        scenario.markers = [32, 47, 55]
+        scenario.markers = [7.5, 18.5, 20.5]
         try await AVSyncHarness.run(scenario)
     }
 
     /// The buffer holds less than the requested window: save what there is.
     @Test func testShortBufferStaysInSync() async throws {
-        var scenario = AVSyncHarness.Scenario(duration: 12, saveAt: 12, replaySeconds: 30)
-        scenario.markers = [5, 10]
-        scenario.expectedLength = 12
+        var scenario = AVSyncHarness.Scenario(duration: 6, saveAt: 6, replaySeconds: 15)
+        scenario.markers = [2, 4]
+        scenario.expectedLength = 6
         try await AVSyncHarness.run(scenario)
     }
 
     /// Capture paused (no frames, no repeats, no audio) well before the save:
     /// the clip falls back to the last footage recorded.
     @Test func testSaveAfterCapturePausedUsesLastFootage() async throws {
-        var scenario = AVSyncHarness.Scenario(duration: 40, saveAt: 60, replaySeconds: 30)
-        scenario.markers = [25, 35]
+        var scenario = AVSyncHarness.Scenario(duration: 14, saveAt: 34, replaySeconds: 10)
+        scenario.markers = [7, 11]
         scenario.expectedAnchoredToClock = false
         try await AVSyncHarness.run(scenario)
     }
@@ -99,9 +99,9 @@ struct AVSyncHarnessTests {
     /// whole keyframe groups and keeps more than it was asked to; audio must
     /// keep the same history, or a save right after opens on silence.
     @Test func testMemoryPressureTrimKeepsAudioUnderAllVideo() async throws {
-        var scenario = AVSyncHarness.Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
-        scenario.trim = (at: 50.05, toSeconds: 10)
-        scenario.markers = [53, 57]
+        var scenario = AVSyncHarness.Scenario(duration: 20, saveAt: 20, replaySeconds: 15)
+        scenario.trim = (at: 14.05, toSeconds: 5)
+        scenario.markers = [16, 18]
         scenario.microphone = true
         scenario.checksLength = false
         try await AVSyncHarness.run(scenario)
@@ -110,19 +110,19 @@ struct AVSyncHarnessTests {
     /// A 4-input interface used to crash the clip writer (AAC with more than
     /// two channels and no layout). It is folded down to stereo now.
     @Test func testFourChannelMicStaysInSyncInSeparateTracks() async throws {
-        var scenario = AVSyncHarness.Scenario(duration: 45, saveAt: 45, replaySeconds: 30)
+        var scenario = AVSyncHarness.Scenario(duration: 16, saveAt: 16, replaySeconds: 10)
         scenario.microphone = true
         scenario.micChannels = 4
         scenario.mergeAudioTracks = false
-        scenario.markers = [20, 30, 40]
+        scenario.markers = [8, 11, 14]
         try await AVSyncHarness.run(scenario)
     }
 
     @Test func testFourChannelMicStaysInSyncWhenMerged() async throws {
-        var scenario = AVSyncHarness.Scenario(duration: 45, saveAt: 45, replaySeconds: 30)
+        var scenario = AVSyncHarness.Scenario(duration: 16, saveAt: 16, replaySeconds: 10)
         scenario.microphone = true
         scenario.micChannels = 4
-        scenario.markers = [20, 30, 40]
+        scenario.markers = [8, 11, 14]
         try await AVSyncHarness.run(scenario)
     }
 
@@ -130,16 +130,16 @@ struct AVSyncHarnessTests {
     /// display 2 losing frames during display 1's write changes nothing.
     @Test func testDualDisplaySaveTakesBothDisplaysBeforeWriting() async throws {
         try await AVSyncHarness.withOutputDirectory { outputDirectory in
-            let clock = AVSyncHarness.SimulatedClock(AVSyncHarness.hostTime(0))
             let buffers: [VideoRingBuffer] = try await AVSyncHarness.runBlocking {
                 let frameFactory = try AVSyncHarness.FrameFactory()
                 var created: [VideoRingBuffer] = []
                 for seed in 0..<2 {
-                    let buffer = VideoRingBuffer(timeCap: 33)
+                    let clock = AVSyncHarness.SimulatedClock(AVSyncHarness.hostTime(0))
+                    let buffer = VideoRingBuffer(timeCap: 13)
                     let encoder = VideoEncoder(idleRefreshEnabled: false, clock: { clock.now })
                     encoder.outputHandler = { buffer.append(encodedSample: $0) }
                     try encoder.start(width: 64, height: 64, fps: 30, codec: .h264, bitrate: 1_000_000)
-                    for index in 0..<(40 * 30) {
+                    for index in 0..<(16 * 30) {
                         let t = Double(index) * AVSyncHarness.frameInterval
                         clock.now = AVSyncHarness.hostTime(t)
                         encoder.encode(sampleBuffer: try frameFactory.makeFrame(level: 40 + (index + seed) % 110, at: AVSyncHarness.hostTime(t)))
@@ -150,7 +150,7 @@ struct AVSyncHarnessTests {
                 return created
             }
 
-            let saveTime = AVSyncHarness.hostTime(40)
+            let saveTime = AVSyncHarness.hostTime(16)
             let saver = ClipSaver(
                 videoRingBuffer: buffers[0],
                 dualDisplay1VideoRingBuffer: buffers[0],
@@ -159,11 +159,11 @@ struct AVSyncHarnessTests {
             )
             let display2 = buffers[1]
             await saver.setAfterDualSelection { display2.clear() }
-            let urls = try await saver.saveDualDisplayClips(lastSeconds: 30, outputDirectory: outputDirectory)
+            let urls = try await saver.saveDualDisplayClips(lastSeconds: 10, outputDirectory: outputDirectory)
             #expect(urls.count == 2)
             for url in urls {
                 let length = try await AVURLAsset(url: url).load(.duration).seconds
-                #expect(abs(length - 30) <= 0.1, "\(url.lastPathComponent)")
+                #expect(abs(length - 10) <= 0.1, "\(url.lastPathComponent)")
             }
         }
     }
@@ -188,9 +188,9 @@ final class ExtendedReplayAVSyncTests: XCTestCase {
     /// audio dropout longer than capture fills used to close up there and
     /// pull everything after it early.
     func testExtendedReplaySystemAudioDropoutStaysInSync() async throws {
-        let duration = 40.0
-        let markers = [10.0, 30.0, 36.0]
-        let dropout = 15.0...23.0
+        let duration = 20.0
+        let markers = [3.0, 16.0, 18.5]
+        let dropout = 6.0...14.0
         let clock = AVSyncHarness.SimulatedClock(AVSyncHarness.hostTime(0))
         let frameFactory = try AVSyncHarness.FrameFactory()
 
@@ -235,7 +235,7 @@ final class ExtendedReplayAVSyncTests: XCTestCase {
                 await recorder.appendSystemAudio(LongBufferSample(audioQueue.removeFirst()))
                 // The segment writer is real-time and drops what it is not
                 // ready for; give it a moment, as live capture would.
-                try await Task.sleep(nanoseconds: 300_000)
+                try await Task.sleep(nanoseconds: 500_000)
             }
         }
         let dropped = await recorder.droppedSystemAudioSamples

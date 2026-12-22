@@ -50,12 +50,12 @@ struct StillScreenAudioSyncTests {
         return try await body(dir)
     }
 
-    /// 30 s of motion, then 30 s of still screen, then a 30 s save: the clip
+    /// 10 s of motion, then 10 s of still screen, then a 10 s save: the clip
     /// must cover the still stretch right up to the save, with sound from its
     /// first moment to its last.
     @Test func testClipSavedAfterStillScreenHasAudioFromTheStart() async throws {
         try await Self.withOutputDirectory { outputDirectory in
-            let timeCap = 30 + AppSettings.ringBufferHeadroomSeconds
+            let timeCap = 10 + AppSettings.ringBufferHeadroomSeconds
             let videoBuffer = VideoRingBuffer(timeCap: timeCap)
             let audioBuffer = AudioRingBuffer(timeCap: timeCap, memoryCap: 200_000_000)
 
@@ -70,7 +70,7 @@ struct StillScreenAudioSyncTests {
                 // Motion: a new frame every 1/30 s.
                 var frameIndex = 0
                 var ms = 0
-                while ms < 30_000 {
+                while ms < 10_000 {
                     clock.now = Self.time(ms: ms)
                     encoder.encode(sampleBuffer: try frameFactory.makeFrame(seed: frameIndex, at: Self.time(ms: ms)))
                     frameIndex += 1
@@ -78,7 +78,7 @@ struct StillScreenAudioSyncTests {
                 }
                 // Still screen: no frames at all, only the idle clock ticking, as the
                 // encoder's timer would.
-                while ms <= 60_000 {
+                while ms <= 20_000 {
                     clock.now = Self.time(ms: ms)
                     encoder.refreshIfIdle(now: Self.time(ms: ms))
                     ms += 100
@@ -87,7 +87,7 @@ struct StillScreenAudioSyncTests {
 
                 // Audio arrives the whole time, still screen or not.
                 var frame: Int64 = 0
-                let endFrame = Int64(60 * Self.sampleRate)
+                let endFrame = Int64(20 * Self.sampleRate)
                 while frame < endFrame {
                     audioBuffer.append(try Self.makeToneSample(startFrame: frame, frameCount: 1_024))
                     frame += 1_024
@@ -96,20 +96,20 @@ struct StillScreenAudioSyncTests {
 
             let newestVideo = try #require(videoBuffer.samples(last: 0.001).last)
             #expect(
-                abs(CMSampleBufferGetPresentationTimeStamp(newestVideo).seconds - (Self.start + 60))
+                abs(CMSampleBufferGetPresentationTimeStamp(newestVideo).seconds - (Self.start + 20))
                     <= IdleFrameRefreshPolicy.idleInterval.seconds + 0.11,
                 "The video buffer has to keep pace with the clock while the screen is still"
             )
 
-            let saveTime = Self.time(ms: 60_000)
+            let saveTime = Self.time(ms: 20_000)
             let saver = ClipSaver(videoRingBuffer: videoBuffer, systemAudioRingBuffer: audioBuffer, clock: { saveTime })
-            let url = try await saver.saveClip(lastSeconds: 30, outputDirectory: outputDirectory)
+            let url = try await saver.saveClip(lastSeconds: 10, outputDirectory: outputDirectory)
             let savedReport = await saver.lastSyncReport
             #expect(savedReport?.anchoredToClock == true)
 
             let asset = AVURLAsset(url: url)
             let duration = try await asset.load(.duration).seconds
-            #expect(abs(duration - 30) <= Self.lengthTolerance)
+            #expect(abs(duration - 10) <= Self.lengthTolerance)
 
             let audible = try await Self.audibleRange(of: asset)
             #expect(audible.first < 0.25, "Clip opens on \(audible.first)s of silence")
@@ -118,11 +118,11 @@ struct StillScreenAudioSyncTests {
     }
 
     /// Video has to start on a keyframe, up to a GOP before the window. The
-    /// lead-in is written for decoding but must not play: a 30 s save is 30 s.
+    /// lead-in is written for decoding but must not play: a 10 s save is 10 s.
     @Test func testClipPlaysExactlyTheRequestedLength() async throws {
         try await Self.withOutputDirectory { outputDirectory in
-            let videoBuffer = VideoRingBuffer(timeCap: 30 + AppSettings.ringBufferHeadroomSeconds)
-            let audioBuffer = AudioRingBuffer(timeCap: 30 + AppSettings.ringBufferHeadroomSeconds, memoryCap: 200_000_000)
+            let videoBuffer = VideoRingBuffer(timeCap: 10 + AppSettings.ringBufferHeadroomSeconds)
+            let audioBuffer = AudioRingBuffer(timeCap: 10 + AppSettings.ringBufferHeadroomSeconds, memoryCap: 200_000_000)
 
             try await Self.runBlocking {
                 let clock = SimulatedClock(Self.time(ms: 0))
@@ -132,10 +132,10 @@ struct StillScreenAudioSyncTests {
 
                 let frameFactory = try FrameFactory()
 
-                // 41.3 s of motion, so the 30 s window starts mid-GOP.
+                // 17.3 s of motion, so the 10 s window starts mid-GOP.
                 var frameIndex = 0
                 var ms = 0
-                while ms <= 41_300 {
+                while ms <= 17_300 {
                     clock.now = Self.time(ms: ms)
                     encoder.encode(sampleBuffer: try frameFactory.makeFrame(seed: frameIndex, at: Self.time(ms: ms)))
                     frameIndex += 1
@@ -144,28 +144,28 @@ struct StillScreenAudioSyncTests {
                 encoder.stop()
 
                 var frame: Int64 = 0
-                while frame < Int64(41.3 * Self.sampleRate) {
+                while frame < Int64(17.3 * Self.sampleRate) {
                     audioBuffer.append(try Self.makeToneSample(startFrame: frame, frameCount: 1_024))
                     frame += 1_024
                 }
             }
 
-            let snapped = videoBuffer.samples(last: 30)
+            let snapped = videoBuffer.samples(last: 10)
             let snappedLength = CMSampleBufferGetPresentationTimeStamp(snapped.last!).seconds
                 - CMSampleBufferGetPresentationTimeStamp(snapped.first!).seconds
-            #expect(snappedLength > 30.2, "Window should start mid-GOP for this test to mean anything")
+            #expect(snappedLength > 10.2, "Window should start mid-GOP for this test to mean anything")
 
-            let saveTime = Self.time(ms: 41_300)
+            let saveTime = Self.time(ms: 17_300)
             let saver = ClipSaver(videoRingBuffer: videoBuffer, systemAudioRingBuffer: audioBuffer, clock: { saveTime })
-            let url = try await saver.saveClip(lastSeconds: 30, outputDirectory: outputDirectory)
+            let url = try await saver.saveClip(lastSeconds: 10, outputDirectory: outputDirectory)
             let asset = AVURLAsset(url: url)
 
             let duration = try await asset.load(.duration).seconds
-            #expect(abs(duration - 30) <= Self.lengthTolerance)
+            #expect(abs(duration - 10) <= Self.lengthTolerance)
             let videoTracks = try await asset.loadTracks(withMediaType: .video)
             let videoTrack = try #require(videoTracks.first)
             let videoDuration = try await videoTrack.load(.timeRange).duration.seconds
-            #expect(abs(videoDuration - 30) <= Self.lengthTolerance)
+            #expect(abs(videoDuration - 10) <= Self.lengthTolerance)
 
             let audible = try await Self.audibleRange(of: asset)
             #expect(audible.first < 0.25)

@@ -62,7 +62,7 @@ EOF
 done
 
 # SDK_VERSION is used by vtool to stamp linked platform metadata onto the binary
-SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+SDK_VERSION="${REPLAYMAC_SDK_VERSION:-$(xcrun --sdk macosx --show-sdk-version)}"
 if [ "${SDK_VERSION%%.*}" -lt 26 ]; then
   printf 'Xcode 26 or later with a macOS 26+ SDK is required.\n' >&2
   exit 1
@@ -86,30 +86,30 @@ resolve_signing_identity() {
     return
   fi
 
-  local line
+  local identities line identity
+  identities="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+
   while IFS= read -r line; do
     case "$line" in
       *"Developer ID Application:"*)
-        local identity
         identity="${line#*\"}"
         identity="${identity%\"*}"
         printf '%s\n' "$identity"
         return
         ;;
     esac
-  done < <(security find-identity -v -p codesigning 2>/dev/null || true)
+  done <<< "$identities"
 
   while IFS= read -r line; do
     case "$line" in
       *"Apple Development:"*)
-        local identity
         identity="${line#*\"}"
         identity="${identity%\"*}"
         printf '%s\n' "$identity"
         return
         ;;
     esac
-  done < <(security find-identity -v -p codesigning 2>/dev/null || true)
+  done <<< "$identities"
 
   printf '%s\n' "-"
 }
@@ -152,10 +152,16 @@ if [ "$PATCHED_ACCESSOR" = true ]; then
   swift build -c "$BUILD_CONFIG" --package-path "$ROOT_DIR" $SCRATCH_FLAGS $ARCH_FLAGS $APPSTORE_FLAG
 fi
 
-# ARCH_FLAGS must be repeated here: without them SwiftPM reports the per-arch
-# path and we would ship a thin binary out of a universal build.
-# shellcheck disable=SC2086
-BIN_DIR="$(swift build -c "$BUILD_CONFIG" --show-bin-path --package-path "$ROOT_DIR" $SCRATCH_FLAGS $ARCH_FLAGS)"
+# ARCH_FLAGS must be repeated when calling swift build --show-bin-path: without
+# them SwiftPM reports the per-arch path instead of the universal binary path.
+# For native thin builds, resolve the SwiftPM config symlink directly to avoid
+# a redundant manifest evaluation.
+if [ -z "$ARCH_FLAGS" ] && [ -x "$SCRATCH_DIR/$BUILD_CONFIG/$BIN_NAME" ]; then
+  BIN_DIR="$(cd "$SCRATCH_DIR/$BUILD_CONFIG" && pwd -P)"
+else
+  # shellcheck disable=SC2086
+  BIN_DIR="$(swift build -c "$BUILD_CONFIG" --show-bin-path --package-path "$ROOT_DIR" $SCRATCH_FLAGS $ARCH_FLAGS)"
+fi
 BIN_PATH="$BIN_DIR/$BIN_NAME"
 
 if [ -d "$APP_DIR" ] && ! rm -rf "$APP_DIR" 2>/dev/null; then

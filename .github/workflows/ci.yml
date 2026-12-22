@@ -38,6 +38,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Select an Xcode with Liquid Glass SDK support
         id: xcode
@@ -104,25 +106,122 @@ jobs:
         id: spm-cache
         uses: actions/cache/restore@v5
         with:
-          path: .build
-          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm/manifests
+          key: spm2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ github.sha }}
           restore-keys: |
-            spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
+            spm2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-
+            spm2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
 
       - name: Build
-        run: swift build --build-tests
+        run: |
+          python3 - <<'PYCODE'
+          import os, subprocess
+
+          marker = '.build/.ci_cached_sha'
+          if not os.path.isfile(marker):
+              print('No incremental cache marker; running full build.')
+              raise SystemExit(0)
+
+          cached_sha = open(marker).read().strip()
+          if not cached_sha:
+              raise SystemExit(0)
+
+          if subprocess.run(['git', 'cat-file', '-e', f'{cached_sha}^{{commit}}']).returncode != 0:
+              print(f'Cached commit {cached_sha} not reachable in git history; running full build.')
+              raise SystemExit(0)
+
+          # Anchor every file unchanged since cached_sha strictly older than every artifact in .build.
+          anchor_mtime = os.path.getmtime(marker) - 3600.0
+          tracked = subprocess.check_output(['git', 'ls-files', '-z']).split(b'\0')
+          changed = set(
+              subprocess.check_output(['git', 'diff', '--name-only', '-z', cached_sha, 'HEAD']).split(b'\0')
+          )
+          changed.discard(b'')
+
+          restored = 0
+          for raw_path in tracked:
+              if not raw_path or raw_path in changed:
+                  continue
+              path = raw_path.decode('utf-8', errors='surrogateescape')
+              if os.path.isfile(path) and not os.path.islink(path):
+                  os.utime(path, (anchor_mtime, anchor_mtime))
+                  restored += 1
+
+          print(f'Incremental mtime sync against {cached_sha[:8]}: {restored} unchanged files anchored, {len(changed)} changed files kept fresh.')
+          PYCODE
+
+          RESOLVE_FLAG=""
+          MATCHED_KEY="${{ steps.spm-cache.outputs.cache-matched-key }}"
+          DEPS_HASH="${{ hashFiles('Package.resolved', 'Package.swift') }}"
+          case "$MATCHED_KEY" in
+            *"-$DEPS_HASH-"*)
+              if [ -d ".build/checkouts" ] && [ -f ".build/workspace-state.json" ]; then
+                RESOLVE_FLAG="--disable-automatic-resolution"
+              fi
+              ;;
+          esac
+          # shellcheck disable=SC2086
+          swift build --build-tests $RESOLVE_FLAG
+
+          # Pre-patch SPM resource bundle accessors once before caching so build-app.sh
+          # never has to trigger a rebuild on warm cache hits.
+          PATCHED_ACCESSOR=false
+          for accessor in .build/*-apple-macosx/debug/*.build/DerivedSources/resource_bundle_accessor.swift; do
+            if [ -f "$accessor" ] && grep -q 'Bundle\.main\.bundleURL\.appendingPathComponent("[^"]*\.bundle")' "$accessor"; then
+              sed -i '' 's|Bundle.main.bundleURL.appendingPathComponent("\(.*\)_\1.bundle")|Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/\1_\1.bundle")|g' "$accessor"
+              PATCHED_ACCESSOR=true
+            fi
+          done
+          if [ "$PATCHED_ACCESSOR" = true ]; then
+            # shellcheck disable=SC2086
+            swift build --build-tests $RESOLVE_FLAG
+          fi
+
+          git rev-parse HEAD > .build/.ci_cached_sha
 
       - name: Save SwiftPM build cache
         if: steps.spm-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
-          path: .build
-          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm/manifests
+          key: spm2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ github.sha }}
 
       - name: Test
-        run: swift test --skip-build
+        run: |
+          set -euo pipefail
+          XCTEST_BUNDLE=".build/debug/ReplayCapPackageTests.xctest"
+          if [ -d "$XCTEST_BUNDLE" ]; then
+            mkdir -p /tmp/ci-test-logs
+            # Run XCTest directly via xcrun xctest in parallel with Swift Testing
+            # (bypasses SwiftPM's .build/.lock and overlaps both test frameworks).
+            xcrun xctest "$XCTEST_BUNDLE" > /tmp/ci-test-logs/xctest.log 2>&1 &
+            pid_xc=$!
+            swift test --skip-build --disable-xctest > /tmp/ci-test-logs/swift_testing.log 2>&1 &
+            pid_st=$!
+
+            rc=0
+            wait "$pid_xc" || rc=1
+            wait "$pid_st" || rc=1
+
+            echo "::group::XCTest output"
+            cat /tmp/ci-test-logs/xctest.log
+            echo "::endgroup::"
+            echo "::group::Swift Testing output"
+            cat /tmp/ci-test-logs/swift_testing.log
+            echo "::endgroup::"
+            exit "$rc"
+          else
+            swift test --skip-build
+          fi
 
       - name: Build App Bundle
+        env:
+          SIGNING_IDENTITY: "-"
+          REPLAYMAC_SDK_VERSION: ${{ steps.xcode.outputs.sdk }}
         run: |
           if [ "${{ inputs.universal_release }}" = "true" ]; then
             ./build-app.sh

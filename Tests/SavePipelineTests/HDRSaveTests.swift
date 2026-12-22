@@ -125,13 +125,23 @@ final class HDRSaveTests: XCTestCase {
         let image = try XCTUnwrap(pixelBuffer)
         CVPixelBufferLockBaseAddress(image, [])
         for plane in 0..<CVPixelBufferGetPlaneCount(image) {
-            let height = CVPixelBufferGetHeightOfPlane(image, plane)
-            let stride = CVPixelBufferGetBytesPerRowOfPlane(image, plane) / 2
+            let planeHeight = CVPixelBufferGetHeightOfPlane(image, plane)
+            let bytesPerRow = CVPixelBufferGetBytesPerRowOfPlane(image, plane)
+            let stride = bytesPerRow / 2
             let base = try XCTUnwrap(CVPixelBufferGetBaseAddressOfPlane(image, plane)).assumingMemoryBound(to: UInt16.self)
-            for row in 0..<height {
+            // Every row has the same pattern; build row 0 once and memcpy it down.
+            if plane == 0 {
                 for column in 0..<stride {
-                    base[row * stride + column] = UInt16(plane == 0 ? 64 + (column % 128) * 876 / 127 : 512) << 6
+                    base[column] = UInt16(64 + (column % 128) * 876 / 127) << 6
                 }
+            } else {
+                let chromaValue: UInt16 = 512 << 6
+                for column in 0..<stride {
+                    base[column] = chromaValue
+                }
+            }
+            for row in 1..<planeHeight {
+                memcpy(base + row * stride, base, bytesPerRow)
             }
         }
         CVPixelBufferUnlockBaseAddress(image, [])
