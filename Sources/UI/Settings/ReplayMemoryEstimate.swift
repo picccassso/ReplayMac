@@ -19,7 +19,7 @@ public struct ReplayMemoryEstimate: Equatable {
     /// RAM audio needs several times over and hid windows the audio buffers
     /// could not hold.
     static var audioBytesPerSecondPerSource: Double { AppSettings.audioRingBufferBytesPerSecond }
-    /// Range and step of the Memory cap slider in Settings → Advanced.
+    /// Range and step of the Memory cap slider in Settings → Video → Performance & Memory.
     public static let memoryCapRangeMB: ClosedRange<Double> = 256...4096
     public static let memoryCapStepMB: Double = 64
 

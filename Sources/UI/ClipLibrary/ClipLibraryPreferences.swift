@@ -263,7 +263,13 @@ enum ClipLibraryViewOptions {
             .clipLibraryGroupMode,
             .clipLibrarySortMode,
             .clipLibrarySortDirection,
-            .clipLibrarySortFavoritesFirst,
+            .clipLibrarySortFavoritesFirst
+        )
+        resetDisplayOptions()
+    }
+
+    static func resetDisplayOptions() {
+        Defaults.reset(
             .clipLibraryDateFormat,
             .clipLibraryGridCardWidth,
             .clipLibraryTableDensity,

@@ -14,21 +14,24 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
     private var takeScreenshotItem: NSMenuItem?
     private var toggleSessionRecordingItem: NSMenuItem?
     private var toggleRecordingItem: NSMenuItem?
+    private var audioCameraItem: NSMenuItem?
+    private var audioCameraSubmenu: NSMenu?
     private var toggleMicMuteItem: NSMenuItem?
     private var toggleCameraOverlayItem: NSMenuItem?
     private var toggleSystemAudioMuteItem: NSMenuItem?
     private var muteAppsItem: NSMenuItem?
     private var muteAppsSubmenu: NSMenu?
+    private var lastClipItem: NSMenuItem?
+    private var lastClipSubmenu: NSMenu?
+    private var lastClipFilenameItem: NSMenuItem?
     private var copyLastClipItem: NSMenuItem?
     private var revealLastClipItem: NSMenuItem?
     private var openLastClipItem: NSMenuItem?
-    private var recordingDurationItem: NSMenuItem?
-    private var sessionDurationItem: NSMenuItem?
-    private var displayItem: NSMenuItem?
-    private var bufferUsageItem: NSMenuItem?
-    private var longBufferUsageItem: NSMenuItem?
+    private var liveStatusItem: NSMenuItem?
+    private var bufferSummaryItem: NSMenuItem?
     private var hotkeyHintItem: NSMenuItem?
     private var updateItem: NSMenuItem?
+    internal private(set) var activeMenu: NSMenu?
 
     private var lastClipURL: URL?
     private var isMenuOpen = false
@@ -46,6 +49,7 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
     public var onOpenClipLibrary: (() -> Void)?
     public var onOpenSettings: (() -> Void)?
     public var onOpenAudioSettings: (() -> Void)?
+    public var onOpenHotkeys: (() -> Void)?
     public var onQuit: (() -> Void)?
 
     public override init() {
@@ -200,6 +204,19 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private func configureMenu(for item: NSStatusItem) {
+        let menu = makeMenu()
+        activeMenu = menu
+        item.menu = menu
+    }
+
+    internal func makeMenuForTesting(state: MenuBarState) -> NSMenu {
+        self.state = state
+        let menu = makeMenu()
+        activeMenu = menu
+        return menu
+    }
+
+    private func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
 
@@ -224,30 +241,49 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         toggleSessionRecordingItem.target = self
         menu.addItem(toggleSessionRecordingItem)
 
-        let hotkeyHintItem = NSMenuItem(title: "No hotkey set — configure in Settings", action: nil, keyEquivalent: "")
-        hotkeyHintItem.isEnabled = false
-        menu.addItem(hotkeyHintItem)
-
         let toggleRecordingItem = NSMenuItem(title: "", action: #selector(toggleRecording), keyEquivalent: "")
         toggleRecordingItem.target = self
         menu.addItem(toggleRecordingItem)
 
+        let hotkeyHintItem = NSMenuItem(title: "Set Save Hotkey…", action: #selector(openHotkeys), keyEquivalent: "")
+        hotkeyHintItem.target = self
+        hotkeyHintItem.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "Set save hotkey")
+        menu.addItem(hotkeyHintItem)
+
+        menu.addItem(NSMenuItem.separator())
+
+        let audioCameraSubmenu = NSMenu()
         let toggleMicMuteItem = NSMenuItem(title: "", action: #selector(toggleMicrophoneMute), keyEquivalent: "")
         toggleMicMuteItem.target = self
-        menu.addItem(toggleMicMuteItem)
-
-        let toggleCameraOverlayItem = NSMenuItem(title: "", action: #selector(toggleCameraOverlay), keyEquivalent: "")
-        toggleCameraOverlayItem.target = self
-        menu.addItem(toggleCameraOverlayItem)
+        audioCameraSubmenu.addItem(toggleMicMuteItem)
 
         let toggleSystemAudioMuteItem = NSMenuItem(title: "", action: #selector(toggleSystemAudioMute), keyEquivalent: "")
         toggleSystemAudioMuteItem.target = self
-        menu.addItem(toggleSystemAudioMuteItem)
+        audioCameraSubmenu.addItem(toggleSystemAudioMuteItem)
+
+        let toggleCameraOverlayItem = NSMenuItem(title: "", action: #selector(toggleCameraOverlay), keyEquivalent: "")
+        toggleCameraOverlayItem.target = self
+        audioCameraSubmenu.addItem(toggleCameraOverlayItem)
 
         let muteAppsSubmenu = NSMenu()
         let muteAppsItem = NSMenuItem(title: "Mute App Audio", action: nil, keyEquivalent: "")
         muteAppsItem.submenu = muteAppsSubmenu
-        menu.addItem(muteAppsItem)
+        audioCameraSubmenu.addItem(muteAppsItem)
+
+        audioCameraSubmenu.addItem(NSMenuItem.separator())
+
+        let audioSettingsItem = NSMenuItem(
+            title: "Audio Settings…",
+            action: #selector(openAudioSettings),
+            keyEquivalent: ""
+        )
+        audioSettingsItem.target = self
+        audioSettingsItem.image = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: "Audio Settings")
+        audioCameraSubmenu.addItem(audioSettingsItem)
+
+        let audioCameraItem = NSMenuItem(title: "Audio & Camera", action: nil, keyEquivalent: "")
+        audioCameraItem.submenu = audioCameraSubmenu
+        menu.addItem(audioCameraItem)
 
         menu.addItem(NSMenuItem.separator())
 
@@ -261,39 +297,44 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         libraryItem.image = NSImage(systemSymbolName: "film.stack", accessibilityDescription: "Clip Library")
         menu.addItem(libraryItem)
 
-        let copyLastClipItem = NSMenuItem(title: "Copy Last Clip", action: #selector(copyLastClip), keyEquivalent: "")
+        let lastClipSubmenu = NSMenu()
+        let lastClipFilenameItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        lastClipFilenameItem.isEnabled = false
+        lastClipSubmenu.addItem(lastClipFilenameItem)
+
+        lastClipSubmenu.addItem(NSMenuItem.separator())
+
+        let copyLastClipItem = NSMenuItem(title: "Copy Clip", action: #selector(copyLastClip), keyEquivalent: "")
         copyLastClipItem.target = self
-        menu.addItem(copyLastClipItem)
+        copyLastClipItem.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "Copy Clip")
+        lastClipSubmenu.addItem(copyLastClipItem)
 
-        let openLastClipItem = NSMenuItem(title: "Open Last Clip", action: #selector(openLastClip), keyEquivalent: "")
+        let openLastClipItem = NSMenuItem(title: "Open Clip", action: #selector(openLastClip), keyEquivalent: "")
         openLastClipItem.target = self
-        menu.addItem(openLastClipItem)
+        openLastClipItem.image = NSImage(systemSymbolName: "play.rectangle", accessibilityDescription: "Open Clip")
+        lastClipSubmenu.addItem(openLastClipItem)
 
-        let revealLastClipItem = NSMenuItem(title: "Reveal Last Clip in Finder", action: #selector(revealLastClip), keyEquivalent: "")
+        let revealLastClipItem = NSMenuItem(title: "Reveal in Finder", action: #selector(revealLastClip), keyEquivalent: "")
         revealLastClipItem.target = self
-        menu.addItem(revealLastClipItem)
+        revealLastClipItem.image = NSImage(systemSymbolName: "folder", accessibilityDescription: "Reveal in Finder")
+        lastClipSubmenu.addItem(revealLastClipItem)
+
+        let lastClipItem = NSMenuItem(title: "Last Clip", action: nil, keyEquivalent: "")
+        lastClipItem.image = NSImage(systemSymbolName: "film", accessibilityDescription: "Last Clip")
+        lastClipItem.submenu = lastClipSubmenu
+        menu.addItem(lastClipItem)
 
         menu.addItem(NSMenuItem.separator())
 
-        let recordingDurationItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        recordingDurationItem.isEnabled = false
-        menu.addItem(recordingDurationItem)
+        let liveStatusItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        liveStatusItem.isEnabled = false
+        menu.addItem(liveStatusItem)
 
-        let sessionDurationItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        sessionDurationItem.isEnabled = false
-        menu.addItem(sessionDurationItem)
+        let bufferSummaryItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        bufferSummaryItem.isEnabled = false
+        menu.addItem(bufferSummaryItem)
 
-        let displayItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        displayItem.isEnabled = false
-        menu.addItem(displayItem)
-
-        let bufferUsageItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        bufferUsageItem.isEnabled = false
-        menu.addItem(bufferUsageItem)
-
-        let longBufferUsageItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        longBufferUsageItem.isEnabled = false
-        menu.addItem(longBufferUsageItem)
+        menu.addItem(NSMenuItem.separator())
 
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: "")
         settingsItem.target = self
@@ -315,37 +356,40 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         self.takeScreenshotItem = takeScreenshotItem
         self.toggleSessionRecordingItem = toggleSessionRecordingItem
         self.toggleRecordingItem = toggleRecordingItem
+        self.audioCameraItem = audioCameraItem
+        self.audioCameraSubmenu = audioCameraSubmenu
         self.toggleMicMuteItem = toggleMicMuteItem
         self.toggleCameraOverlayItem = toggleCameraOverlayItem
         self.toggleSystemAudioMuteItem = toggleSystemAudioMuteItem
         self.muteAppsItem = muteAppsItem
         self.muteAppsSubmenu = muteAppsSubmenu
+        self.lastClipItem = lastClipItem
+        self.lastClipSubmenu = lastClipSubmenu
+        self.lastClipFilenameItem = lastClipFilenameItem
         self.copyLastClipItem = copyLastClipItem
         self.openLastClipItem = openLastClipItem
         self.revealLastClipItem = revealLastClipItem
-        self.recordingDurationItem = recordingDurationItem
-        self.sessionDurationItem = sessionDurationItem
-        self.displayItem = displayItem
-        self.bufferUsageItem = bufferUsageItem
-        self.longBufferUsageItem = longBufferUsageItem
+        self.liveStatusItem = liveStatusItem
+        self.bufferSummaryItem = bufferSummaryItem
         self.hotkeyHintItem = hotkeyHintItem
         self.updateItem = updateItem
+        self.activeMenu = menu
         refreshMenuItems()
-        item.menu = menu
+        return menu
     }
 
     public func menuWillOpen(_ menu: NSMenu) {
-        guard menu === statusItem?.menu else { return }
+        guard menu === activeMenu else { return }
         isMenuOpen = true
         refreshPresentation()
     }
 
     public func menuDidClose(_ menu: NSMenu) {
-        guard menu === statusItem?.menu else { return }
+        guard menu === activeMenu else { return }
         isMenuOpen = false
     }
 
-    private func refreshMenuItems() {
+    internal func refreshMenuItems() {
         let replaySeconds = AppSettings.bufferDurationSeconds
         saveItem?.title = ReplayControlLabels.saveReplay(seconds: replaySeconds).title
         saveItem?.isEnabled = SavePreflight.canSaveQuickReplay(
@@ -374,13 +418,14 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         toggleMicMuteItem?.image = NSImage(systemSymbolName: microphone.symbol,
                                            accessibilityDescription: microphone.accessibilityDescription)
 
+        let cameraFeatureEnabled = AppSettings.isFeatureEnabled(.cameraOverlay)
         state.setCameraOverlayEnabled(AppSettings.cameraOverlayEnabled)
         let cameraOverlay = ReplayControlLabels.camera(isEnabled: state.isCameraOverlayEnabled)
         toggleCameraOverlayItem?.title = cameraOverlay.title
         toggleCameraOverlayItem?.image = NSImage(systemSymbolName: cameraOverlay.symbol,
                                                  accessibilityDescription: cameraOverlay.accessibilityDescription)
         toggleCameraOverlayItem?.state = state.isCameraOverlayEnabled ? .on : .off
-        toggleCameraOverlayItem?.isHidden = !AppSettings.isFeatureEnabled(.cameraOverlay)
+        toggleCameraOverlayItem?.isHidden = !cameraFeatureEnabled
 
         let systemAudio = ReplayControlLabels.systemAudio(isEnabled: AppSettings.captureSystemAudio,
                                                            isMuted: state.isSystemAudioMuted)
@@ -388,48 +433,82 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         toggleSystemAudioMuteItem?.image = NSImage(systemSymbolName: systemAudio.symbol,
                                                    accessibilityDescription: systemAudio.accessibilityDescription)
 
-        muteAppsItem?.isHidden = !AppSettings.isFeatureEnabled(.audioMixing)
-        if AppSettings.isFeatureEnabled(.audioMixing) {
+        let audioMixingEnabled = AppSettings.isFeatureEnabled(.audioMixing)
+        muteAppsItem?.isHidden = !audioMixingEnabled
+        if audioMixingEnabled {
             refreshMuteAppsSubmenu()
         }
+
+        let canMuteApps = audioMixingEnabled && AppSettings.captureSystemAudio && !AppSettings.perAppAudioEnabled
+        let effectiveMutedAppCount = canMuteApps ? AppSettings.mutedAudioAppBundleIDs.count : 0
+        let audioCamera = ReplayControlLabels.audioAndCameraMenu(
+            includesCamera: cameraFeatureEnabled,
+            isMicrophoneEnabled: AppSettings.captureMicrophone,
+            isMicrophoneMuted: AppSettings.captureMicrophone && state.isMicrophoneMuted,
+            isSystemAudioEnabled: AppSettings.captureSystemAudio,
+            isSystemAudioMuted: AppSettings.captureSystemAudio && state.isSystemAudioMuted,
+            mutedAppCount: effectiveMutedAppCount,
+            isCameraOverlayEnabled: state.isCameraOverlayEnabled
+        )
+        audioCameraItem?.title = audioCamera.title
+        audioCameraItem?.image = NSImage(
+            systemSymbolName: audioCamera.symbol,
+            accessibilityDescription: audioCamera.accessibilityDescription
+        ) ?? NSImage(
+            systemSymbolName: "speaker.slash.fill",
+            accessibilityDescription: audioCamera.accessibilityDescription
+        )
 
         // Drop the reference if the clip has since been moved, renamed, or deleted.
         if let url = lastClipURL, !FileManager.default.fileExists(atPath: url.path) {
             lastClipURL = nil
         }
         let hasLastClip = lastClipURL != nil
-        copyLastClipItem?.isHidden = !hasLastClip
-        openLastClipItem?.isHidden = !hasLastClip
-        revealLastClipItem?.isHidden = !hasLastClip
-
-        recordingDurationItem?.title = "Recording: \(state.formattedRecordingDuration)"
-        recordingDurationItem?.isHidden = !state.isRecording
-
-        sessionDurationItem?.title = "Session: \(state.formattedSessionDuration)"
-        sessionDurationItem?.isHidden = !state.isSessionRecording
-
-        if let displayName = state.capturedDisplayName, (state.isRecording || state.isSessionRecording) {
-            let fallbackSuffix = state.isUsingFallbackDisplay ? " (Fallback)" : ""
-            displayItem?.title = "Display: \(displayName)\(fallbackSuffix)"
-            displayItem?.isHidden = false
+        lastClipItem?.isHidden = !hasLastClip
+        if let filename = lastClipURL?.lastPathComponent {
+            let truncated = ReplayControlLabels.truncatedFilename(filename)
+            lastClipFilenameItem?.title = truncated
+            lastClipFilenameItem?.toolTip = truncated != filename ? filename : nil
         } else {
-            displayItem?.isHidden = true
+            lastClipFilenameItem?.title = ""
+            lastClipFilenameItem?.toolTip = nil
         }
 
-        bufferUsageItem?.title = ReplayControlLabels.quickReplayLine(
-            bufferedSeconds: state.bufferedSeconds, capSeconds: replaySeconds,
-            memory: state.formattedBufferMemory, isRecording: state.isRecording
-        )
+        // Match MenuBarState.displayedRecordingSeconds's intentional cap at the largest
+        // savable replay window, without calling formattedRecordingDuration directly
+        // because that returns sessionElapsedSeconds when both modes are active.
+        let quickCap = TimeInterval(replaySeconds)
+        let bufferCap = AppSettings.longBufferEnabled
+            ? max(quickCap, TimeInterval(longBufferSeconds))
+            : quickCap
+        let bufferDuration = MenuBarState.formattedDuration(min(state.recordingElapsedSeconds, bufferCap))
+        if let liveStatus = ReplayControlLabels.liveStatusLine(
+            isRecording: state.isRecording,
+            isSessionRecording: state.isSessionRecording,
+            recordingDuration: bufferDuration,
+            sessionDuration: state.formattedSessionDuration,
+            displayName: state.capturedDisplayName,
+            isFallbackDisplay: state.isUsingFallbackDisplay
+        ) {
+            liveStatusItem?.title = liveStatus
+            liveStatusItem?.isHidden = false
+        } else {
+            liveStatusItem?.isHidden = true
+        }
+
         let isSessionOnlyCapture = ReplayControlLabels.isSessionOnlyCapture(
             isRecording: state.isRecording, isSessionRecording: state.isSessionRecording
         )
-        bufferUsageItem?.isHidden = isSessionOnlyCapture
-
-        longBufferUsageItem?.title = ReplayControlLabels.extendedReplayLine(
-            elapsedSeconds: state.extendedBufferElapsedSeconds, capSeconds: longBufferSeconds,
-            isRecording: state.isRecording
+        bufferSummaryItem?.title = ReplayControlLabels.compactBufferLine(
+            bufferedSeconds: state.bufferedSeconds,
+            capSeconds: replaySeconds,
+            memory: state.formattedBufferMemory,
+            isRecording: state.isRecording,
+            extendedEnabled: AppSettings.longBufferEnabled,
+            extendedElapsedSeconds: state.extendedBufferElapsedSeconds,
+            extendedCapSeconds: longBufferSeconds
         )
-        longBufferUsageItem?.isHidden = !AppSettings.longBufferEnabled || isSessionOnlyCapture
+        bufferSummaryItem?.isHidden = isSessionOnlyCapture
 
         hotkeyHintItem?.isHidden = hasSaveHotkeyConfigured
 
@@ -439,6 +518,36 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         } else {
             updateItem?.isHidden = true
         }
+
+        if let audioCameraSubmenu {
+            Self.normalizeSeparators(in: audioCameraSubmenu)
+        }
+        if let lastClipSubmenu {
+            Self.normalizeSeparators(in: lastClipSubmenu)
+        }
+        if let activeMenu {
+            Self.normalizeSeparators(in: activeMenu)
+        }
+    }
+
+    private static func normalizeSeparators(in menu: NSMenu) {
+        var sawVisibleContent = false
+        var lastVisibleSeparator: NSMenuItem?
+
+        for item in menu.items {
+            if item.isSeparatorItem {
+                if sawVisibleContent && lastVisibleSeparator == nil {
+                    item.isHidden = false
+                    lastVisibleSeparator = item
+                } else {
+                    item.isHidden = true
+                }
+            } else if !item.isHidden {
+                sawVisibleContent = true
+                lastVisibleSeparator = nil
+            }
+        }
+        lastVisibleSeparator?.isHidden = true
     }
 
     private func refreshMuteAppsSubmenu() {
@@ -525,14 +634,7 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
             }
         }
 
-        submenu.addItem(NSMenuItem.separator())
-        let audioSettingsItem = NSMenuItem(
-            title: "Audio Settings…",
-            action: #selector(openAudioSettings),
-            keyEquivalent: ""
-        )
-        audioSettingsItem.target = self
-        submenu.addItem(audioSettingsItem)
+        Self.normalizeSeparators(in: submenu)
     }
 
     private func updateTooltip() {
@@ -626,6 +728,17 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
             guard let self else { return }
             if let onOpenAudioSettings = self.onOpenAudioSettings {
                 onOpenAudioSettings()
+                return
+            }
+            self.openSettings()
+        }
+    }
+
+    @objc private func openHotkeys() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if let onOpenHotkeys = self.onOpenHotkeys {
+                onOpenHotkeys()
                 return
             }
             self.openSettings()

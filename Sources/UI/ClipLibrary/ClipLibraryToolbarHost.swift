@@ -30,6 +30,9 @@ struct ClipLibraryToolbarHost: View {
         Color.clear
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
+            .background {
+                refreshShortcutHost
+            }
             .searchable(text: $state.searchText, placement: .toolbar, prompt: "Search clips, tags, notes")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -133,20 +136,44 @@ struct ClipLibraryToolbarHost: View {
                     }
                 }
 
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button("Clean Up", systemImage: "externaldrive.badge.minus") {
-                        state.cleanupSheetPresented = true
-                    }
-                    .disabled(model.rows.isEmpty)
-                    .help("Move old clips to Trash")
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Refresh", systemImage: "arrow.clockwise") {
+                            reloadLibrary()
+                        }
+                        .keyboardShortcut("r", modifiers: .command)
 
-                    Button("Refresh", systemImage: "arrow.clockwise") {
-                        Task { await model.reload() }
+                        Divider()
+
+                        Button("Clean Up…", systemImage: "externaldrive.badge.minus") {
+                            state.cleanupSheetPresented = true
+                        }
+                        .disabled(model.rows.isEmpty)
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
                     }
-                    .keyboardShortcut("r", modifiers: .command)
-                    .help("Reload the clip folder")
+                    .help("Refresh or clean up clips")
                 }
             }
+    }
+
+    /// Keeps ⌘R active while the More menu is closed (menu item shortcuts in a
+    /// closed toolbar Menu may not register until the menu is opened on macOS).
+    private var refreshShortcutHost: some View {
+        Button("Refresh") {
+            reloadLibrary()
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("r", modifiers: .command)
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .allowsHitTesting(false)
+        .focusable(false)
+        .accessibilityHidden(true)
+    }
+
+    private func reloadLibrary() {
+        Task { await model.reload() }
     }
 
     private var sortModeBinding: Binding<ClipSortMode> {

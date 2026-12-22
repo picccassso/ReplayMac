@@ -210,6 +210,7 @@ public struct MainWindowView: View {
             if state.hasVisitedSettings {
                 SettingsView(selectedTab: $state.settingsTab,
                              isPresentingCustomiser: $state.isPresentingFeatureCustomiser,
+                             isPresentingManageProfiles: $state.isPresentingManageProfiles,
                              isVisible: state.isSettingsPage && state.isWindowVisible)
                     .opacity(state.isSettingsPage ? 1 : 0)
                     .allowsHitTesting(state.isSettingsPage)

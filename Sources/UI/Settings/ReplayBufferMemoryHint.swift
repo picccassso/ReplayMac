@@ -39,7 +39,11 @@ struct ReplayBufferMemoryHint: View {
     /// leaves just the text, for places that can't navigate to Settings.
     var openExtendedReplaySettings: (() -> Void)?
 
-    /// The Memory cap slider lives in Advanced settings. With that feature
+    private var hasExtendedReplay: Bool {
+        enabledFeatureModules.contains(.extendedReplay)
+    }
+
+    /// The Memory cap slider lives in Video settings (Performance & Memory). With that feature
     /// switched off the cap in force is the default, whatever is stored, so
     /// that is what the estimate has to be made against.
     private var canChangeMemoryCap: Bool {
@@ -64,9 +68,15 @@ struct ReplayBufferMemoryHint: View {
             usageLabel(estimate)
 
             if estimate.tier == .heavy && !longBufferEnabled, let openExtendedReplaySettings {
-                Button("Set Up Extended Replay…", action: openExtendedReplaySettings)
-                    .buttonStyle(.link)
-                    .font(.system(size: 12, design: .rounded))
+                if hasExtendedReplay {
+                    Button("Set Up Extended Replay…", action: openExtendedReplaySettings)
+                        .buttonStyle(.link)
+                        .font(.system(size: 12, design: .rounded))
+                } else {
+                    Text("Turn on Extended Replay in App Experience → Customise Features to keep long replays on disk instead.")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
             }
 
             if estimate.isCapLimited {
@@ -97,6 +107,9 @@ struct ReplayBufferMemoryHint: View {
 
     private func heavyText(_ estimate: ReplayMemoryEstimate) -> String {
         let usage = "Uses about \(estimate.formattedRequired) of RAM the whole time the buffer runs."
+        if !hasExtendedReplay {
+            return usage
+        }
         if longBufferEnabled {
             return "\(usage) Extended replay is on, so a shorter buffer here would free that memory."
         }

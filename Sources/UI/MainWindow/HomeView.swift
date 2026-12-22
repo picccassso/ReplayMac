@@ -49,11 +49,7 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 statusCard
-                // Three flexible columns stretch the tiles to fill any window width.
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3),
-                          alignment: .leading, spacing: 16) {
-                    tiles
-                }
+                controlsSection
                 sessionHistory
             }
             .padding(24)
@@ -95,6 +91,14 @@ struct HomeView: View {
                 if let label = companionConnectionLabel {
                     companionPillButton(label: label)
                 }
+                if let shortcut = shortcuts[.toggleRecording] {
+                    Text(shortcut)
+                        .font(.system(size: 11, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .accessibilityHidden(true)
+                }
                 bufferToggleButton
             }
             .frame(minHeight: 34)
@@ -119,7 +123,7 @@ struct HomeView: View {
         .glassPanel()
     }
 
-    /// The same toggle as the buffer tile below, within reach of the status it describes.
+    /// Starts or stops the replay buffer, kept within reach of the status it describes.
     /// One capsule morphs between the play circle and the "Stop Buffer" pill.
     private var bufferToggleButton: some View {
         let label = ReplayControlLabels.replayBuffer(isRecording: menuBar.isRecording)
@@ -146,8 +150,9 @@ struct HomeView: View {
             .background(AppTheme.danger.opacity(0.15), in: Capsule())
         }
         .buttonStyle(HomeStatusButtonStyle())
-        .help(label.title)
+        .help(shortcuts[.toggleRecording].map { "\(label.title) (\($0))" } ?? label.title)
         .accessibilityLabel(label.title)
+        .accessibilityHint(shortcuts[.toggleRecording].map { "Shortcut \($0)" } ?? "")
     }
 
     private var companionConnectionLabel: String? {
@@ -340,6 +345,48 @@ struct HomeView: View {
 
     // MARK: Actions
 
+    private var visibleShortcutNames: [KeyboardShortcuts.Name] {
+        var names: [KeyboardShortcuts.Name] = [.saveClip, .takeScreenshot]
+        if AppSettings.isFeatureEnabled(.extendedReplay) && longBufferEnabled {
+            names.append(.saveLongBuffer)
+        }
+        if AppSettings.isFeatureEnabled(.sessionRecording) || menuBar.isSessionRecording {
+            names.append(.toggleSessionRecording)
+        }
+        if AppSettings.isFeatureEnabled(.audioMixing) {
+            names.append(contentsOf: [.toggleMicrophoneMute, .toggleSystemAudioMute])
+        }
+        if AppSettings.isFeatureEnabled(.cameraOverlay) {
+            names.append(.toggleCameraOverlay)
+        }
+        return names
+    }
+
+    private var hasUnboundVisibleShortcut: Bool {
+        visibleShortcutNames.contains { shortcuts[$0] == nil }
+    }
+
+    private var controlsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Controls")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if hasUnboundVisibleShortcut {
+                    Button("Configure Hotkeys…") { windowState.select(.hotkeys) }
+                        .buttonStyle(.link)
+                        .font(.system(size: 12, design: .rounded))
+                }
+            }
+            // Three flexible columns stretch the tiles to fill any window width.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3),
+                      alignment: .leading, spacing: 16) {
+                tiles
+            }
+        }
+    }
+
     @ViewBuilder
     private var tiles: some View {
         tile(ReplayControlLabels.saveReplay(seconds: replaySeconds), shortcut: .saveClip, prominent: true,
@@ -355,8 +402,6 @@ struct HomeView: View {
                                                             saveInProgress: menuBar.isSaveInProgress),
                  action: controls.saveExtendedReplay)
         }
-        tile(ReplayControlLabels.replayBuffer(isRecording: menuBar.isRecording), shortcut: .toggleRecording,
-             action: controls.toggleBuffer)
         if AppSettings.isFeatureEnabled(.sessionRecording) || menuBar.isSessionRecording {
             tile(ReplayControlLabels.session(isRecording: menuBar.isSessionRecording), shortcut: .toggleSessionRecording,
                  isActive: menuBar.isSessionRecording, isEnabled: !menuBar.isSaveInProgress,
@@ -532,22 +577,13 @@ struct HomeView: View {
             .disabled(!isEnabled)
             .help(label.title)
 
-            shortcutHint(shortcut)
-                .padding(.horizontal, 6)
-        }
-    }
-
-    @ViewBuilder
-    private func shortcutHint(_ name: KeyboardShortcuts.Name) -> some View {
-        if let shortcut = shortcuts[name] {
-            Text(shortcut)
-                .font(.system(size: 11, design: .rounded))
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Shortcut \(shortcut)")
-        } else {
-            Button("Set shortcut") { windowState.select(.hotkeys) }
-                .buttonStyle(.link)
-                .font(.system(size: 11, design: .rounded))
+            if let shortcut = shortcuts[shortcut] {
+                Text(shortcut)
+                    .font(.system(size: 11, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .accessibilityLabel("Shortcut \(shortcut)")
+            }
         }
     }
 

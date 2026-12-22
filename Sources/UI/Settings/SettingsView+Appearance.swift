@@ -122,9 +122,11 @@ extension SettingsView {
             } header: {
                 Text("Accent & Gradient")
             } footer: {
-                Text("Link different themes to individual Capture Profiles in Settings → Profiles.")
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.textSecondary)
+                if enabledFeatureModules.contains(.captureProfiles) {
+                    Text("Link different themes to individual Capture Profiles from the Profiles menu in the toolbar.")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
             }
 
             Section {
@@ -134,12 +136,14 @@ extension SettingsView {
                     }
                     .disabled(isDefaultAppearance)
 
-                    Spacer()
+                    if enabledFeatureModules.contains(.captureProfiles) {
+                        Spacer()
 
-                    Button("Open Profiles…") {
-                        selectedTab = .profiles
+                        Button("Manage Profiles…") {
+                            isPresentingManageProfiles = true
+                        }
+                        .buttonStyle(.link)
                     }
-                    .buttonStyle(.link)
                 }
             }
         }

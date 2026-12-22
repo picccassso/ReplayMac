@@ -36,7 +36,7 @@ public enum OnboardingState {
                 default: Defaults.Keys.enabledFeatureModules.defaultValue,
                 suite: defaults
             )
-            Defaults[modulesKey] = isExisting ? ExperiencePreset.full.modules : ExperiencePreset.simple.modules
+            Defaults[modulesKey] = isExisting ? ExperiencePreset.full.modules : ExperiencePreset.balanced.modules
             defaults.set(true, forKey: "didInitializeExperiencePreset")
         }
 

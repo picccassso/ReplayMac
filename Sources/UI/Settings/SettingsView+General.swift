@@ -9,7 +9,15 @@ extension SettingsView {
     var generalTab: some View {
         Form {
             Section {
-                ExperiencePresetCardsView(isPresentingCustomiser: $isPresentingCustomiser)
+                LabeledContent("App Experience") {
+                    HStack(spacing: 10) {
+                        Text("\(ExperiencePreset.resolve(from: enabledFeatureModules).title) Mode")
+                            .foregroundStyle(AppTheme.textSecondary)
+                        Button("Customise…") {
+                            isPresentingCustomiser = true
+                        }
+                    }
+                }
             }
 
             Section {
@@ -21,13 +29,6 @@ extension SettingsView {
                 }
             } header: {
                 Text("Replay")
-            }
-
-            Section {
-                Toggle("Static menu bar icon", isOn: $staticMenuBarIcon)
-                    .help("Show a simple icon in the menu bar at all times, without the red recording dot and counting timer.")
-            } header: {
-                Text("Menu Bar")
             }
 
             Section {
@@ -90,8 +91,10 @@ extension SettingsView {
                 Toggle("Auto-start recording on launch", isOn: $autoStartRecordingOnLaunch)
                     .disabled(AppSettings.autoRecordGamesEnabled)
                 Toggle("Resume recording after wake", isOn: $resumeRecordingAfterWake)
+                Toggle("Static menu bar icon", isOn: $staticMenuBarIcon)
+                    .help("Show a simple icon in the menu bar at all times, without the red recording dot and counting timer.")
             } header: {
-                Text("Startup")
+                Text("Startup & Menu Bar")
             } footer: {
                 if AppSettings.autoRecordGamesEnabled {
                     Text("Auto-start is off while “Automatically record while playing games” is on — the app stays idle and records only when a game is running.")

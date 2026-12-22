@@ -9,12 +9,15 @@ final class HDRSettingsTests: XCTestCase {
         let previousCodec = Defaults[.videoCodec]
         let previousMode = Defaults[.captureMode]
         let previousSaveMode = Defaults[.dualCaptureSaveMode]
+        let previousModules = Defaults[.enabledFeatureModules]
         defer {
             Defaults[.captureHDR] = previousHDR
             Defaults[.videoCodec] = previousCodec
             Defaults[.captureMode] = previousMode
             Defaults[.dualCaptureSaveMode] = previousSaveMode
+            Defaults[.enabledFeatureModules] = previousModules
         }
+        Defaults[.enabledFeatureModules] = ExperiencePreset.full.modules
         Defaults[.captureHDR] = true
         Defaults[.videoCodec] = "h264"
         Defaults[.captureMode] = CaptureMode.single.rawValue

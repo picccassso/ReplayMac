@@ -25,7 +25,7 @@ final class ExperiencePresetTests: XCTestCase {
     }
 
     override func tearDown() {
-        Defaults.reset(.enabledFeatureModules)
+        Defaults[.enabledFeatureModules] = originalModules
         Defaults[.longBufferEnabled] = originalLongBuffer
         Defaults[.companionServerEnabled] = originalCompanion
         Defaults[.autoRecordGamesEnabled] = originalAutoRecordGames
@@ -34,6 +34,10 @@ final class ExperiencePresetTests: XCTestCase {
         Defaults[.perAppAudioEnabled] = originalPerAppAudio
         Defaults[.showClipThumbnailAfterSave] = originalShowClipThumbnail
         super.tearDown()
+    }
+
+    func testDefaultFeatureModulesPresetIsBalanced() {
+        XCTAssertEqual(Defaults.Keys.enabledFeatureModules.defaultValue, ExperiencePreset.balanced.modules)
     }
 
     func testSimplePresetIncludesAppearance() {

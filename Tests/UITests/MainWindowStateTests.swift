@@ -232,8 +232,8 @@ final class MainWindowStateTests: XCTestCase {
 
             // Explicit target always takes priority even after close.
             state.windowDidClose()
-            state.willOpenWindow(page: .profiles)
-            XCTAssertEqual(state.page, .profiles)
+            state.willOpenWindow(page: .hotkeys)
+            XCTAssertEqual(state.page, .hotkeys)
         }
     }
 
@@ -715,7 +715,7 @@ final class MainWindowStateTests: XCTestCase {
             XCTAssertEqual(state.visibleSettingsPages, [.general, .appearance, .video, .audio, .hotkeys])
 
             AppSettings.applyExperiencePreset(.full)
-            XCTAssertEqual(state.visibleSettingsPages, [.general, .appearance, .video, .audio, .profiles, .hotkeys, .companion, .advanced])
+            XCTAssertEqual(state.visibleSettingsPages, [.general, .appearance, .video, .audio, .hotkeys, .companion])
 
             // If user is on an advanced page and its module is turned off, navigation gracefully routes to .general
             state.select(.companion)
@@ -729,6 +729,47 @@ final class MainWindowStateTests: XCTestCase {
                 expectation.fulfill()
             }
             wait(for: [expectation], timeout: 2.0)
+        }
+    }
+
+    @MainActor
+    func testRetiredAdvancedAndProfilesPagesRouteGracefullyToVideo() {
+        let originalModules = Defaults[.enabledFeatureModules]
+        defer { Defaults[.enabledFeatureModules] = originalModules }
+
+        withState { state, defaults in
+            defaults.set(MainWindowStartPage.lastViewed.rawValue, forKey: MainWindowState.startPageKey)
+
+            defaults.set("advanced", forKey: "mainWindowPage")
+            let restoredAdvanced = MainWindowState(defaults: defaults)
+            XCTAssertEqual(restoredAdvanced.page, .video)
+            XCTAssertEqual(restoredAdvanced.settingsTab, .video)
+            XCTAssertTrue(restoredAdvanced.hasVisitedSettings)
+
+            defaults.set("profiles", forKey: "mainWindowPage")
+            let restoredProfiles = MainWindowState(defaults: defaults)
+            XCTAssertEqual(restoredProfiles.page, .video)
+            XCTAssertEqual(restoredProfiles.settingsTab, .video)
+            XCTAssertTrue(restoredProfiles.hasVisitedSettings)
+
+            state.select(.advanced)
+            XCTAssertEqual(state.page, .video)
+            XCTAssertEqual(state.settingsTab, .video)
+            XCTAssertEqual(defaults.string(forKey: "mainWindowPage"), MainWindowPage.video.rawValue)
+
+            AppSettings.applyExperiencePreset(.simple)
+            state.isPresentingManageProfiles = false
+            state.select(.profiles)
+            XCTAssertEqual(state.page, .video)
+            XCTAssertFalse(state.isPresentingManageProfiles)
+
+            AppSettings.applyExperiencePreset(.full)
+            state.windowDidClose()
+            state.willOpenWindow(page: .profiles)
+            XCTAssertEqual(state.page, .video)
+            XCTAssertEqual(state.settingsTab, .video)
+            XCTAssertEqual(defaults.string(forKey: "mainWindowPage"), MainWindowPage.video.rawValue)
+            XCTAssertTrue(state.isPresentingManageProfiles)
         }
     }
 

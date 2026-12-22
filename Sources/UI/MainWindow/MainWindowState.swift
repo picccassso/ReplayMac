@@ -99,6 +99,7 @@ public final class MainWindowState: ObservableObject {
     @Published var hasVisitedSettings: Bool
     @Published var settingsTab: SettingsTab = .general
     @Published public var isPresentingFeatureCustomiser = false
+    @Published public var isPresentingManageProfiles = false
     @Published public var isPresentingScreenshotFolderPrompt = false
     public let exports: ClipExportCoordinator
     /// Capture actions for the Home page, wired by the app delegate.
@@ -126,9 +127,10 @@ public final class MainWindowState: ObservableObject {
             defaults.set(MainWindowStartPage.home.rawValue, forKey: Self.startPageKey)
         }
         let startPage = MainWindowStartPage(rawValue: defaults.string(forKey: Self.startPageKey) ?? "") ?? .home
-        let restoredPage = startPage.page
+        let rawRestoredPage = startPage.page
             ?? MainWindowPage(rawValue: defaults.string(forKey: "mainWindowPage") ?? "")
             ?? .home
+        let restoredPage = Self.normalizedPage(rawRestoredPage)
         page = restoredPage
         hasVisitedSettings = SettingsTab(rawValue: restoredPage.rawValue) != nil
         library = ClipLibraryState()
@@ -159,21 +161,23 @@ public final class MainWindowState: ObservableObject {
         })
     }
 
+    public static func normalizedPage(_ page: MainWindowPage) -> MainWindowPage {
+        switch page {
+        case .advanced, .profiles:
+            return .video
+        default:
+            return page
+        }
+    }
+
     public var visibleSettingsPages: [MainWindowPage] {
         var pages: [MainWindowPage] = [.general]
         if AppSettings.isFeatureEnabled(.appearance) {
             pages.append(.appearance)
         }
-        pages.append(contentsOf: [.video, .audio])
-        if AppSettings.isFeatureEnabled(.captureProfiles) {
-            pages.append(.profiles)
-        }
-        pages.append(.hotkeys)
+        pages.append(contentsOf: [.video, .audio, .hotkeys])
         if AppSettings.isFeatureEnabled(.companion) {
             pages.append(.companion)
-        }
-        if AppSettings.isFeatureEnabled(.systemAndFileTuning) {
-            pages.append(.advanced)
         }
         return pages
     }
@@ -235,11 +239,15 @@ public final class MainWindowState: ObservableObject {
     }
 
     public func select(_ page: MainWindowPage) {
-        self.page = page
-        defaults.set(page.rawValue, forKey: "mainWindowPage")
-        if let tab = SettingsTab(rawValue: page.rawValue) {
+        let target = Self.normalizedPage(page)
+        self.page = target
+        defaults.set(target.rawValue, forKey: "mainWindowPage")
+        if let tab = SettingsTab(rawValue: target.rawValue) {
             hasVisitedSettings = true
             settingsTab = tab
+        }
+        if page == .profiles && AppSettings.isFeatureEnabled(.captureProfiles) {
+            isPresentingManageProfiles = true
         }
     }
 

@@ -459,7 +459,51 @@ public enum AppSettings {
               Defaults[.longBufferDurationMinutes] == profile.longBufferDurationMinutes else {
             return false
         }
+        if profile.captureModeRawValue == CaptureMode.dualSideBySide.rawValue,
+           Defaults[.dualCaptureSaveMode] != profile.dualCaptureSaveModeRawValue {
+            return false
+        }
+        if profile.captureResolutionRawValue == CaptureResolution.custom.rawValue,
+           (Defaults[.customCaptureWidth] != profile.customCaptureWidth
+            || Defaults[.customCaptureHeight] != profile.customCaptureHeight) {
+            return false
+        }
         if !profile.captureDisplayID.isEmpty && Defaults[.captureDisplayID] != profile.captureDisplayID {
+            return false
+        }
+        if profile.captureModeRawValue == CaptureMode.dualSideBySide.rawValue,
+           !profile.captureDisplayID2.isEmpty,
+           Defaults[.captureDisplayID2] != profile.captureDisplayID2 {
+            return false
+        }
+        if let merge = profile.mergeAudioTracks, Defaults[.mergeAudioTracks] != merge {
+            return false
+        }
+        if Defaults[.microphoneID] != profile.microphoneID {
+            return false
+        }
+        if Defaults[.excludeOwnAppAudio] != profile.excludeOwnAppAudio {
+            return false
+        }
+        if profile.perAppAudioEnabled,
+           !profile.perAppAudioBundleID.isEmpty,
+           Defaults[.perAppAudioBundleID] != profile.perAppAudioBundleID {
+            return false
+        }
+        if let mutedApps = profile.mutedAudioAppBundleIDs,
+           Defaults[.mutedAudioAppBundleIDs] != mutedApps {
+            return false
+        }
+        if abs(Defaults[.systemAudioVolume] - profile.systemAudioVolume) >= 0.01 {
+            return false
+        }
+        if abs(Defaults[.microphoneVolume] - clampedMicrophoneVolume(profile.microphoneVolume)) >= 0.01 {
+            return false
+        }
+        if abs(Defaults[.memoryCapMB] - profile.memoryCapMB) >= 0.5 {
+            return false
+        }
+        if Defaults[.queueDepth] != profile.queueDepth {
             return false
         }
         // Camera fields are optional: profiles saved before the camera overlay
@@ -544,6 +588,11 @@ public enum AppSettings {
             return false
         }
 
+        applyCaptureProfile(profile)
+        return true
+    }
+
+    public static func applyCaptureProfile(_ profile: CaptureProfile) {
         Defaults[.captureHDR] = profile.captureHDR ?? false
         Defaults[.videoCodec] = profile.videoCodecRawValue
         Defaults[.captureMode] = profile.captureModeRawValue
@@ -613,7 +662,6 @@ public enum AppSettings {
         if let themeSnapshot = profile.themeSnapshot {
             applyThemeSnapshot(themeSnapshot)
         }
-        return true
     }
 
     public static func effectiveSystemAudioVolume(
@@ -1151,7 +1199,7 @@ public extension Defaults.Keys {
 
     static let hasCompletedOnboarding = Key<Bool>("hasCompletedOnboarding", default: false)
     static let didPromptForScreenshotDirectory = Key<Bool>("didPromptForScreenshotDirectory", default: false)
-    static let enabledFeatureModules = Key<Set<FeatureModule>>("enabledFeatureModules", default: ExperiencePreset.full.modules)
+    static let enabledFeatureModules = Key<Set<FeatureModule>>("enabledFeatureModules", default: ExperiencePreset.balanced.modules)
     static let didInitializeExperiencePreset = Key<Bool>("didInitializeExperiencePreset", default: false)
     static let didAddCameraFeatureModule = Key<Bool>("didAddCameraFeatureModule", default: false)
 

@@ -250,6 +250,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController.onOpenAudioSettings = { [weak self] in
             self?.openMainWindow(page: .audio)
         }
+        statusItemController.onOpenHotkeys = { [weak self] in
+            self?.openMainWindow(page: .hotkeys)
+        }
         mainWindowState.controls = ReplayControls(
             saveReplay: { [weak self] in self?.saveClipFromUI() },
             saveExtendedReplay: { [weak self] in self?.saveLongBufferFromUI() },

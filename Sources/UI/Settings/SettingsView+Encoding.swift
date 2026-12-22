@@ -23,11 +23,12 @@ extension SettingsView {
     }
 
     func applyQualityPresetIfNeeded(_ presetRawValue: String) {
-        guard let preset = QualityPreset(rawValue: presetRawValue) else {
+        guard !isApplyingQualityPreset,
+              let preset = QualityPreset(rawValue: presetRawValue) else {
             return
         }
 
-        isApplyingQualityPreset = true
+        beginApplyingQualityPreset()
 
         switch preset {
         case .performance:
@@ -75,7 +76,7 @@ extension SettingsView {
             return
         }
 
-        isApplyingQualityPreset = true
+        beginApplyingQualityPreset()
         bitrateMbps = recommendedBitrateMbps(
             preset: preset,
             resolutionRawValue: captureResolutionRawValue,
@@ -85,8 +86,16 @@ extension SettingsView {
         finishApplyingQualityPresetOnNextRunLoop()
     }
 
+    func beginApplyingQualityPreset() {
+        qualityPresetGuardGeneration += 1
+        isApplyingQualityPreset = true
+    }
+
     func finishApplyingQualityPresetOnNextRunLoop() {
+        let generation = qualityPresetGuardGeneration
         Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            guard qualityPresetGuardGeneration == generation else { return }
             isApplyingQualityPreset = false
         }
     }

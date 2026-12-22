@@ -71,6 +71,7 @@ public struct SettingsView: View {
     @Default(.longBufferDurationMinutes) var longBufferDurationMinutes
     @Default(.longBufferWarningAccepted) var longBufferWarningAccepted
     @Default(.captureProfilesJSON) var captureProfilesJSON
+    @Default(.enabledFeatureModules) var enabledFeatureModules
 
     @Default(.themeColorScheme) var themeColorScheme
     @Default(.themeAtmosphere) var themeAtmosphere
@@ -97,7 +98,11 @@ public struct SettingsView: View {
     @State var bitrateSliderIsEditing = false
     @State var isShowingBitrateExplainer = false
     @State var isApplyingQualityPreset = false
+    @State var qualityPresetGuardGeneration = 0
+    @State var isPerformanceExpanded = false
     @Binding var isPresentingCustomiser: Bool
+    @Binding var isPresentingManageProfiles: Bool
+    @State private var lastNonModalTab: SettingsTab = .general
     @State private var pageWidth: CGFloat = 0
     @Binding var selectedTab: SettingsTab
     var isVisible: Bool
@@ -105,36 +110,76 @@ public struct SettingsView: View {
     public init(
         selectedTab: Binding<SettingsTab>,
         isPresentingCustomiser: Binding<Bool> = .constant(false),
+        isPresentingManageProfiles: Binding<Bool> = .constant(false),
         isVisible: Bool = true
     ) {
         self._selectedTab = selectedTab
         self._isPresentingCustomiser = isPresentingCustomiser
+        self._isPresentingManageProfiles = isPresentingManageProfiles
         self.isVisible = isVisible
     }
 
     private var readableMargin: CGFloat { max(0, (pageWidth - 760) / 2) }
 
     public var body: some View {
-        Group {
-            switch selectedTab {
-            case .general: generalTab
-            case .appearance: appearanceTab
-            case .video: videoTab
-            case .audio: audioTab
-            case .profiles: profilesTab
-            case .hotkeys: hotkeysTab
-            case .companion: companionTab
-            case .advanced: advancedTab
+        ZStack {
+            Group {
+                switch selectedTab {
+                case .general: generalTab
+                case .appearance: appearanceTab
+                case .video, .advanced: videoTab
+                case .audio: audioTab
+                case .profiles: profilesTab
+                case .hotkeys: hotkeysTab
+                case .companion: companionTab
+                }
+            }
+            // The form fills the page so it scrolls under the toolbar with its
+            // scroller at the window edge; margins keep rows a readable width.
+            .scrollContentBackground(
+                themeAtmosphere == .native && themeSurfaceStyle == .glass ? .automatic : .hidden
+            )
+            .contentMargins(.horizontal, readableMargin, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { pageWidth = $0 }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+            if isVisible && enabledFeatureModules.contains(.captureProfiles) {
+                SettingsProfilesToolbarHost(
+                    profiles: captureProfiles,
+                    onApplyProfile: { applyProfile($0) },
+                    onManageProfiles: { isPresentingManageProfiles = true }
+                )
             }
         }
-        // The form fills the page so it scrolls under the toolbar with its
-        // scroller at the window edge; margins keep rows a readable width.
-        .scrollContentBackground(
-            themeAtmosphere == .native && themeSurfaceStyle == .glass ? .automatic : .hidden
-        )
-        .contentMargins(.horizontal, readableMargin, for: .scrollContent)
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { pageWidth = $0 }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .sheet(isPresented: $isPresentingManageProfiles) {
+            manageProfilesSheet
+        }
+        .onAppear {
+            if selectedTab != .profiles && selectedTab != .advanced {
+                lastNonModalTab = selectedTab
+            }
+        }
+        .onChange(of: selectedTab) { oldValue, newValue in
+            if newValue == .profiles {
+                let fallback = (oldValue != .profiles && oldValue != .advanced) ? oldValue : lastNonModalTab
+                selectedTab = fallback
+                if enabledFeatureModules.contains(.captureProfiles) {
+                    isPresentingManageProfiles = true
+                }
+            } else if newValue == .advanced {
+                selectedTab = .video
+            } else {
+                lastNonModalTab = newValue
+            }
+        }
+        .onChange(of: captureProfilesJSON) { _, _ in
+            loadCaptureProfiles()
+        }
+        .onChange(of: enabledFeatureModules) { _, modules in
+            if !modules.contains(.captureProfiles) {
+                isPresentingManageProfiles = false
+            }
+        }
         .onChange(of: isVisible) { _, _ in refreshAudioLevelPreview() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
             refreshAudioApplicationsAfterWorkspaceChange()

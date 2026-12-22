@@ -3,10 +3,6 @@ import Defaults
 
 struct ClipLibraryViewOptionsPopover: View {
     @Default(.clipLibraryLayout) private var layout
-    @Default(.clipLibraryGroupMode) private var groupMode
-    @Default(.clipLibrarySortMode) private var sortMode
-    @Default(.clipLibrarySortDirection) private var sortDirection
-    @Default(.clipLibrarySortFavoritesFirst) private var favoritesFirst
     @Default(.clipLibraryDateFormat) private var dateFormat
     @Default(.clipLibraryGridCardWidth) private var gridCardWidth
     @Default(.clipLibraryGridShowTagBadges) private var showTagBadges
@@ -29,37 +25,11 @@ struct ClipLibraryViewOptionsPopover: View {
                     .foregroundStyle(AppTheme.textPrimary)
                 Spacer()
                 Button("Reset") {
-                    ClipLibraryViewOptions.resetToDefaults()
+                    ClipLibraryViewOptions.resetDisplayOptions()
                 }
                 .buttonStyle(.link)
                 .font(.system(size: 11, weight: .medium, design: .rounded))
-                .help("Restore default view options")
-            }
-
-            Divider()
-
-            sectionHeader("Organization")
-            VStack(alignment: .leading, spacing: 8) {
-                labeledPicker("Group by", selection: $groupMode) {
-                    ForEach(ClipGroupMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
-
-                labeledPicker("Sort by", selection: sortModeBinding) {
-                    ForEach(ClipSortMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
-
-                labeledPicker("Order", selection: $sortDirection) {
-                    Text(sortMode.directionLabel(for: .descending)).tag(ClipSortDirection.descending)
-                    Text(sortMode.directionLabel(for: .ascending)).tag(ClipSortDirection.ascending)
-                }
-
-                Toggle("Keep favorites first", isOn: $favoritesFirst)
-                    .toggleStyle(.checkbox)
-                    .font(.system(size: 12, design: .rounded))
+                .help("Restore default display options")
             }
 
             Divider()
@@ -175,17 +145,6 @@ struct ClipLibraryViewOptionsPopover: View {
             .controlSize(.small)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private var sortModeBinding: Binding<ClipSortMode> {
-        Binding(
-            get: { sortMode },
-            set: { newMode in
-                guard newMode != sortMode else { return }
-                sortMode = newMode
-                sortDirection = newMode.defaultDirection
-            }
-        )
     }
 
     private func subtitleFieldBinding(_ field: ClipGridSubtitleField) -> Binding<Bool> {

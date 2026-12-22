@@ -118,6 +118,10 @@ extension SettingsView {
                 .disabled(systemAudioModeBinding.wrappedValue == .off)
         } header: {
             Text("Sources")
+        } footer: {
+            Text("Audio source changes apply automatically.")
+                .font(.caption)
+                .foregroundStyle(AppTheme.textSecondary)
         }
 
         Section {
@@ -202,12 +206,6 @@ extension SettingsView {
             }
         } header: {
             Text("Microphone")
-        }
-
-        Section {
-            Label("Audio source changes apply automatically.", systemImage: "bolt.circle")
-                .foregroundStyle(AppTheme.textSecondary)
-                .font(.system(size: 12, design: .rounded))
         }
     }
 

@@ -2,6 +2,30 @@ import Capture
 import SwiftUI
 
 extension SettingsView {
+    var manageProfilesSheet: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Manage Profiles")
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                Spacer()
+                Button("Done") {
+                    isPresentingManageProfiles = false
+                }
+                .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+
+            Divider()
+
+            profilesTab
+        }
+        .frame(minWidth: 560, idealWidth: 620, minHeight: 460, idealHeight: 540)
+        .onAppear {
+            loadCaptureProfiles()
+        }
+    }
+
     var profilesTab: some View {
         Form {
             Section {
@@ -145,7 +169,11 @@ extension SettingsView {
             return
         }
         captureProfiles = migrateLegacyDisplayIDs(in: profiles).sorted { $0.updatedAt > $1.updatedAt }
-        selectedProfileID = selectedProfileID ?? captureProfiles.first?.id
+        if let current = selectedProfileID, !captureProfiles.contains(where: { $0.id == current }) {
+            selectedProfileID = captureProfiles.first?.id
+        } else if selectedProfileID == nil {
+            selectedProfileID = captureProfiles.first?.id
+        }
         syncSelectedProfileNameDraft()
     }
 
@@ -256,80 +284,14 @@ extension SettingsView {
 
     func applySelectedProfile() {
         guard let profile = selectedProfile else { return }
+        applyProfile(profile)
+    }
 
-        isApplyingQualityPreset = true
-
-        captureHDR = profile.captureHDR ?? false
-        videoCodecRawValue = profile.videoCodecRawValue
-        captureModeRawValue = profile.captureModeRawValue
-        captureDisplayID = profile.captureDisplayID
-        captureDisplayID2 = profile.captureDisplayID2
-        if let priorities = profile.captureDisplayPriorities, !priorities.isEmpty {
-            captureDisplayPriorities = priorities
-        } else if !profile.captureDisplayID.isEmpty {
-            captureDisplayPriorities = [profile.captureDisplayID]
-        }
-        dualCaptureSaveModeRawValue = profile.dualCaptureSaveModeRawValue
-        captureResolutionRawValue = profile.captureResolutionRawValue
-        customCaptureWidth = profile.customCaptureWidth
-        customCaptureHeight = profile.customCaptureHeight
-        frameRate = profile.frameRate
-        bitrateMbps = profile.bitrateMbps
+    func applyProfile(_ profile: CaptureProfile) {
+        selectedProfileID = profile.id
+        beginApplyingQualityPreset()
+        AppSettings.applyCaptureProfile(profile)
         bitrateSliderValue = profile.bitrateMbps
-        qualityPresetRawValue = profile.qualityPresetRawValue
-
-        captureSystemAudio = profile.captureSystemAudio
-        captureMicrophone = profile.captureMicrophone
-        mergeAudioTracks = profile.mergeAudioTracks ?? true
-        microphoneID = profile.microphoneID
-        excludeOwnAppAudio = profile.excludeOwnAppAudio
-        perAppAudioEnabled = profile.perAppAudioEnabled
-        perAppAudioBundleID = profile.perAppAudioBundleID
-        mutedAudioAppBundleIDs = profile.mutedAudioAppBundleIDs ?? []
-        systemAudioVolume = profile.systemAudioVolume
-        microphoneVolume = profile.microphoneVolume
-
-        memoryCapMB = profile.memoryCapMB
-        queueDepth = profile.queueDepth
-        longBufferEnabled = profile.longBufferEnabled
-        longBufferDurationMinutes = profile.longBufferDurationMinutes
-        if let cameraOverlayEnabled = profile.cameraOverlayEnabled {
-            self.cameraOverlayEnabled = cameraOverlayEnabled
-        }
-        if let cameraDeviceID = profile.cameraDeviceID {
-            self.cameraDeviceID = cameraDeviceID
-        }
-        if let cameraPosition = profile.cameraPosition {
-            cameraPositionRawValue = cameraPosition
-        }
-        if let cameraSize = profile.cameraSize {
-            cameraSizeRawValue = cameraSize
-        }
-        if let cameraBorderEnabled = profile.cameraBorderEnabled {
-            self.cameraBorderEnabled = cameraBorderEnabled
-        }
-        if let cameraResolution = profile.cameraResolution {
-            cameraResolutionRawValue = cameraResolution
-        }
-        if let videoCaptureFilterMode = profile.videoCaptureFilterModeRawValue {
-            videoCaptureFilterModeRawValue = videoCaptureFilterMode
-        }
-        if let hideMenuBar = profile.hideMenuBarInRecording {
-            hideMenuBarInRecording = hideMenuBar
-        }
-        if let hideFloating = profile.hideFloatingUtilityApps {
-            hideFloatingUtilityApps = hideFloating
-        }
-        if let hiddenApps = profile.hiddenVideoAppBundleIDs {
-            hiddenVideoAppBundleIDs = hiddenApps
-        }
-        if let selectedApp = profile.selectedVideoAppBundleID {
-            selectedVideoAppBundleID = selectedApp
-        }
-        if let themeSnapshot = profile.themeSnapshot {
-            AppSettings.applyThemeSnapshot(themeSnapshot)
-        }
-
         finishApplyingQualityPresetOnNextRunLoop()
     }
 
@@ -385,6 +347,48 @@ extension SettingsView {
         selectedProfileNameDraft = selectedProfile?.name ?? ""
         includeThemeInProfile = selectedProfile?.themeSnapshot != nil
         includeCameraInProfile = selectedProfile?.cameraOverlayEnabled != nil
+    }
+}
+
+struct SettingsProfilesToolbarHost: View {
+    let profiles: [CaptureProfile]
+    let onApplyProfile: (CaptureProfile) -> Void
+    let onManageProfiles: () -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        if profiles.isEmpty {
+                            Text("No saved profiles")
+                        } else {
+                            Section("Apply Profile") {
+                                ForEach(profiles) { profile in
+                                    Toggle(
+                                        profile.name,
+                                        isOn: Binding(
+                                            get: { AppSettings.isCaptureProfileActive(profile) },
+                                            set: { _ in onApplyProfile(profile) }
+                                        )
+                                    )
+                                }
+                            }
+                        }
+
+                        Divider()
+
+                        Button("Manage Profiles…") {
+                            onManageProfiles()
+                        }
+                    } label: {
+                        Label("Profiles", systemImage: "rectangle.stack.badge.play")
+                    }
+                    .help("Apply a saved capture profile or manage profiles")
+                }
+            }
     }
 }
 

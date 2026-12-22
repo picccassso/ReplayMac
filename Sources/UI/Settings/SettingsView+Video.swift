@@ -249,12 +249,10 @@ extension SettingsView {
                 }
             } header: {
                 Text("Encoding")
-            }
-
-            Section {
-                Label("Encoding changes apply automatically and reset the video replay buffer.", systemImage: "bolt.circle")
+            } footer: {
+                Text("Encoding changes apply automatically and reset the video replay buffer.")
+                    .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
-                    .font(.system(size: 12, design: .rounded))
             }
 
             if AppSettings.isFeatureEnabled(.cameraOverlay) {
@@ -316,37 +314,15 @@ extension SettingsView {
                         }
 
                         Toggle("Border & rounded corners", isOn: $cameraBorderEnabled)
-
-                        Label(
-                            "Camera access is requested just-in-time — only when you tap Grant Camera Access or start a recording with the overlay on, never at launch.",
-                            systemImage: "info.circle"
-                        )
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .font(.system(size: 12, design: .rounded))
-
-                        Label(
-                            "The overlay is baked into single-display and side-by-side recordings. Dual recordings saved as two separate files are not overlaid.",
-                            systemImage: "rectangle.split.2x1"
-                        )
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .font(.system(size: 12, design: .rounded))
-
-                        Label(
-                            "macOS shows the green camera-in-use indicator in the menu bar while the overlay is active; it cannot be hidden.",
-                            systemImage: "video.circle"
-                        )
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .font(.system(size: 12, design: .rounded))
-
-                        Label(
-                            "Camera frames are processed on-device only and stay in your local recording — nothing is uploaded.",
-                            systemImage: "lock"
-                        )
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .font(.system(size: 12, design: .rounded))
                     }
                 } header: {
                     Text("Camera")
+                } footer: {
+                    if cameraOverlayEnabled {
+                        Text("Camera access is requested only when you grant access or record with the overlay on, never at launch. Frames are processed on-device in your local recording (nothing is uploaded), macOS shows the green menu-bar camera indicator while active (it cannot be hidden), and separate dual-display files are not overlaid.")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
                 }
             }
 
@@ -376,16 +352,32 @@ extension SettingsView {
                 }
             }
 
-            if AppSettings.isFeatureEnabled(.sessionRecording) {
+            if AppSettings.isFeatureEnabled(.systemAndFileTuning) {
+                let isCapLimited = replayMemoryEstimate.isCapLimited
                 Section {
-                    Label(
-                        "Session recording is always available from the menu bar (Start Session Recording) or a hotkey in Settings → Hotkeys. It records until you stop, then saves one MP4 with screen, system audio, and microphone — no rolling buffer cutoff.",
-                        systemImage: "record.circle"
-                    )
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .font(.system(size: 12, design: .rounded))
-                } header: {
-                    Text("Session Recording")
+                    DisclosureGroup(isExpanded: $isPerformanceExpanded) {
+                        performanceControls
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text("Performance & Memory")
+                            if isCapLimited {
+                                Label("Cap too low", systemImage: "exclamationmark.triangle.fill")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.orange)
+                                    .accessibilityLabel("Warning: memory cap too low")
+                            }
+                        }
+                    }
+                }
+                .onAppear {
+                    if isCapLimited {
+                        isPerformanceExpanded = true
+                    }
+                }
+                .onChange(of: isCapLimited) { _, limited in
+                    if limited {
+                        isPerformanceExpanded = true
+                    }
                 }
             }
         }

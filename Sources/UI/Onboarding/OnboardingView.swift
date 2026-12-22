@@ -121,7 +121,7 @@ public struct OnboardingView: View {
         stepLayout(
             icon: "slider.horizontal.2.square",
             title: "Choose your experience",
-            subtitle: "Start simple with just basic clipping, or turn on extra tools. You can change or customise this any time."
+            subtitle: "Balanced gives you the essentials out of the box, or pick Simple or Full. You can change or customise this any time."
         ) {
             ExperiencePresetCardsView(isPresentingCustomiser: $isPresentingCustomiser, showsHeader: false)
                 .sheet(isPresented: $isPresentingCustomiser) {

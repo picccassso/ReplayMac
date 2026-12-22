@@ -231,4 +231,63 @@ final class ClipLibraryQueryTests: XCTestCase {
         XCTAssertEqual(Defaults[.clipLibraryGroupMode], .date)
         XCTAssertEqual(Defaults[.clipLibraryVisibleColumns], ClipTableColumn.defaultVisible)
     }
+
+    func testResetDisplayOptionsPreservesOrganization() {
+        let prevGroup = Defaults[.clipLibraryGroupMode]
+        let prevSort = Defaults[.clipLibrarySortMode]
+        let prevDirection = Defaults[.clipLibrarySortDirection]
+        let prevFavoritesFirst = Defaults[.clipLibrarySortFavoritesFirst]
+        let prevDateFormat = Defaults[.clipLibraryDateFormat]
+        let prevCardWidth = Defaults[.clipLibraryGridCardWidth]
+        let prevDensity = Defaults[.clipLibraryTableDensity]
+        let prevColumns = Defaults[.clipLibraryVisibleColumns]
+        let prevSubtitleFields = Defaults[.clipLibraryGridSubtitleFields]
+        let prevShowTagBadges = Defaults[.clipLibraryGridShowTagBadges]
+        let prevShowDurationBadge = Defaults[.clipLibraryGridShowDurationBadge]
+        let prevShowFavoriteBadge = Defaults[.clipLibraryGridShowFavoriteBadge]
+        defer {
+            Defaults[.clipLibraryGroupMode] = prevGroup
+            Defaults[.clipLibrarySortMode] = prevSort
+            Defaults[.clipLibrarySortDirection] = prevDirection
+            Defaults[.clipLibrarySortFavoritesFirst] = prevFavoritesFirst
+            Defaults[.clipLibraryDateFormat] = prevDateFormat
+            Defaults[.clipLibraryGridCardWidth] = prevCardWidth
+            Defaults[.clipLibraryTableDensity] = prevDensity
+            Defaults[.clipLibraryVisibleColumns] = prevColumns
+            Defaults[.clipLibraryGridSubtitleFields] = prevSubtitleFields
+            Defaults[.clipLibraryGridShowTagBadges] = prevShowTagBadges
+            Defaults[.clipLibraryGridShowDurationBadge] = prevShowDurationBadge
+            Defaults[.clipLibraryGridShowFavoriteBadge] = prevShowFavoriteBadge
+        }
+
+        Defaults[.clipLibraryGroupMode] = .tag
+        Defaults[.clipLibrarySortMode] = .duration
+        Defaults[.clipLibrarySortDirection] = .ascending
+        Defaults[.clipLibrarySortFavoritesFirst] = true
+
+        Defaults[.clipLibraryDateFormat] = .iso
+        Defaults[.clipLibraryGridCardWidth] = 320
+        Defaults[.clipLibraryTableDensity] = .compact
+        Defaults[.clipLibraryVisibleColumns] = [.notes]
+        Defaults[.clipLibraryGridSubtitleFields] = [.resolution]
+        Defaults[.clipLibraryGridShowTagBadges] = false
+        Defaults[.clipLibraryGridShowDurationBadge] = false
+        Defaults[.clipLibraryGridShowFavoriteBadge] = false
+
+        ClipLibraryViewOptions.resetDisplayOptions()
+
+        XCTAssertEqual(Defaults[.clipLibraryGroupMode], .tag)
+        XCTAssertEqual(Defaults[.clipLibrarySortMode], .duration)
+        XCTAssertEqual(Defaults[.clipLibrarySortDirection], .ascending)
+        XCTAssertTrue(Defaults[.clipLibrarySortFavoritesFirst])
+
+        XCTAssertEqual(Defaults[.clipLibraryDateFormat], .medium)
+        XCTAssertEqual(Defaults[.clipLibraryGridCardWidth], 240)
+        XCTAssertEqual(Defaults[.clipLibraryTableDensity], .comfortable)
+        XCTAssertEqual(Defaults[.clipLibraryVisibleColumns], ClipTableColumn.defaultVisible)
+        XCTAssertEqual(Defaults[.clipLibraryGridSubtitleFields], ClipGridSubtitleField.defaultFields)
+        XCTAssertTrue(Defaults[.clipLibraryGridShowTagBadges])
+        XCTAssertTrue(Defaults[.clipLibraryGridShowDurationBadge])
+        XCTAssertTrue(Defaults[.clipLibraryGridShowFavoriteBadge])
+    }
 }

@@ -136,7 +136,7 @@ final class OnboardingStateTests: XCTestCase {
     }
 
     @MainActor
-    func testFreshInstallInitializesSimplePreset() throws {
+    func testFreshInstallInitializesBalancedPreset() throws {
         let (defaults, suiteName) = try makeDefaults()
 
         OnboardingState.migrateExistingInstallationIfNeeded(
@@ -146,7 +146,7 @@ final class OnboardingStateTests: XCTestCase {
                 .appendingPathComponent(UUID().uuidString, isDirectory: true)
         )
 
-        XCTAssertEqual(storedModules(in: defaults), ExperiencePreset.simple.modules)
+        XCTAssertEqual(storedModules(in: defaults), ExperiencePreset.balanced.modules)
         XCTAssertEqual(defaults.bool(forKey: "didInitializeExperiencePreset"), true)
     }
 

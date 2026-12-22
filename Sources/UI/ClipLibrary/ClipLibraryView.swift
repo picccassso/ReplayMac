@@ -340,6 +340,8 @@ public struct ClipLibraryView: View {
             if let row = targets.first, targets.count == 1 {
                 Button("Quick Preview") { state.previewURL = row.info.fileURL }
                 Button("Trim & Export…") { openTrim(row.info.fileURL) }
+                Button("Export as GIF…") { exportWholeClipGIF(for: row) }
+                    .disabled(windowState.exports.isBusy || !canExportGIF(row))
                 Button("Edit Info…") { editInfo(for: row) }
                 Button("Copy File") { copyFile(row.info.fileURL) }
             }
@@ -377,6 +379,8 @@ public struct ClipLibraryView: View {
         let isProtected = windowState.isProtected(row.info.fileURL)
         let isCopied = state.copiedFilePath == row.info.fileURL.path
         let hasMetadataBadge = !row.userMetadata.tags.isEmpty || !row.userMetadata.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let isExportingThisClip = windowState.exports.isBusy
+            && windowState.exports.sourceURL == ExternalVideoOpenPolicy.canonicalURL(for: row.info.fileURL)
 
         return VStack(spacing: 10) {
             HStack(spacing: 8) {
@@ -410,6 +414,19 @@ public struct ClipLibraryView: View {
                             .background(AppTheme.accent.opacity(0.12), in: Capsule())
                             .fixedSize()
                     }
+
+                    if isExportingThisClip {
+                        HStack(spacing: 4) {
+                            ProgressView().controlSize(.mini)
+                            Text(windowState.exports.title.isEmpty ? "Exporting" : windowState.exports.title)
+                        }
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(AppTheme.accent)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(AppTheme.accent.opacity(0.12), in: Capsule())
+                        .fixedSize()
+                    }
                 }
 
                 Spacer(minLength: 8)
@@ -425,31 +442,27 @@ public struct ClipLibraryView: View {
                 .controlSize(.small)
                 .help("Quick preview")
 
-                Button {
-                    openTrim(row.info.fileURL)
+                Menu {
+                    Button {
+                        openTrim(row.info.fileURL)
+                    } label: {
+                        Label("Trim & Export…", systemImage: "scissors")
+                    }
+                    Button {
+                        exportWholeClipGIF(for: row)
+                    } label: {
+                        Label("Export as GIF…", systemImage: "photo.stack")
+                    }
+                    .disabled(windowState.exports.isBusy || !canExportGIF(row))
                 } label: {
                     Label("Trim", systemImage: "scissors")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
+                } primaryAction: {
+                    openTrim(row.info.fileURL)
                 }
                 .controlSize(.small)
-                .help("Trim or crop the clip, choose an audio track, and export as MP4 or GIF")
-
-                Button {
-                    exportWholeClipGIF(for: row)
-                } label: {
-                    HStack(spacing: 5) {
-                        if windowState.exports.isBusy && windowState.exports.sourceURL == row.info.fileURL.standardizedFileURL {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "photo.stack")
-                        }
-                        Text("GIF")
-                    }
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                }
-                .controlSize(.small)
-                .disabled(windowState.exports.isBusy)
-                .help("Export the whole clip as a looping GIF (no audio). Use Trim to choose a range or size.")
+                .fixedSize()
+                .help("Trim or crop the clip, choose an audio track, or export the whole clip as a GIF")
 
                 Button {
                     copyFile(row.info.fileURL)
@@ -716,6 +729,10 @@ public struct ClipLibraryView: View {
             model.updateMetadata(for: row, metadata: metadata)
             syncDraftFromSelection()
         }
+    }
+
+    private func canExportGIF(_ row: ClipRow) -> Bool {
+        row.info.duration.isFinite && row.info.duration > 0
     }
 
     private func exportWholeClipGIF(for row: ClipRow) {

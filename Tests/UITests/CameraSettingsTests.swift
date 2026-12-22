@@ -201,6 +201,87 @@ final class CameraSettingsTests: XCTestCase {
         }
     }
 
+    func testIsCaptureProfileActiveDistinguishesAudioBufferAndCustomFields() {
+        let origMemoryCap = Defaults[.memoryCapMB]
+        let origQueueDepth = Defaults[.queueDepth]
+        let origMerge = Defaults[.mergeAudioTracks]
+        let origMicID = Defaults[.microphoneID]
+        let origExcludeOwn = Defaults[.excludeOwnAppAudio]
+        let origMuted = Defaults[.mutedAudioAppBundleIDs]
+        let origSysVol = Defaults[.systemAudioVolume]
+        let origMicVol = Defaults[.microphoneVolume]
+        let origResolution = Defaults[.captureResolution]
+        let origCustomW = Defaults[.customCaptureWidth]
+        let origCustomH = Defaults[.customCaptureHeight]
+        let origMode = Defaults[.captureMode]
+        let origSaveMode = Defaults[.dualCaptureSaveMode]
+        defer {
+            Defaults[.memoryCapMB] = origMemoryCap
+            Defaults[.queueDepth] = origQueueDepth
+            Defaults[.mergeAudioTracks] = origMerge
+            Defaults[.microphoneID] = origMicID
+            Defaults[.excludeOwnAppAudio] = origExcludeOwn
+            Defaults[.mutedAudioAppBundleIDs] = origMuted
+            Defaults[.systemAudioVolume] = origSysVol
+            Defaults[.microphoneVolume] = origMicVol
+            Defaults[.captureResolution] = origResolution
+            Defaults[.customCaptureWidth] = origCustomW
+            Defaults[.customCaptureHeight] = origCustomH
+            Defaults[.captureMode] = origMode
+            Defaults[.dualCaptureSaveMode] = origSaveMode
+        }
+
+        let base = profileMatchingCurrentDefaults()
+        XCTAssertTrue(AppSettings.isCaptureProfileActive(base))
+
+        var different = base
+        different.memoryCapMB = base.memoryCapMB + 64
+        XCTAssertFalse(AppSettings.isCaptureProfileActive(different))
+
+        different = base
+        different.queueDepth = base.queueDepth == 5 ? 6 : 5
+        XCTAssertFalse(AppSettings.isCaptureProfileActive(different))
+
+        different = base
+        different.mergeAudioTracks = !(base.mergeAudioTracks ?? true)
+        XCTAssertFalse(AppSettings.isCaptureProfileActive(different))
+
+        different = base
+        different.microphoneID = "usb-mic-1"
+        XCTAssertFalse(AppSettings.isCaptureProfileActive(different))
+
+        different = base
+        different.excludeOwnAppAudio = !base.excludeOwnAppAudio
+        XCTAssertFalse(AppSettings.isCaptureProfileActive(different))
+
+        different = base
+        different.mutedAudioAppBundleIDs = ["com.example.App"]
+        XCTAssertFalse(AppSettings.isCaptureProfileActive(different))
+
+        different = base
+        different.systemAudioVolume = base.systemAudioVolume >= 0.5 ? 0.25 : 0.75
+        XCTAssertFalse(AppSettings.isCaptureProfileActive(different))
+
+        different = base
+        different.microphoneVolume = base.microphoneVolume >= 0.5 ? 0.25 : 0.75
+        XCTAssertFalse(AppSettings.isCaptureProfileActive(different))
+
+        Defaults[.captureResolution] = CaptureResolution.custom.rawValue
+        Defaults[.customCaptureWidth] = 1920
+        Defaults[.customCaptureHeight] = 1080
+        var customRes = profileMatchingCurrentDefaults()
+        XCTAssertTrue(AppSettings.isCaptureProfileActive(customRes))
+        customRes.customCaptureWidth = 1280
+        XCTAssertFalse(AppSettings.isCaptureProfileActive(customRes))
+
+        Defaults[.captureMode] = CaptureMode.dualSideBySide.rawValue
+        Defaults[.dualCaptureSaveMode] = DualCaptureSaveMode.sideBySide.rawValue
+        var dual = profileMatchingCurrentDefaults()
+        XCTAssertTrue(AppSettings.isCaptureProfileActive(dual))
+        dual.dualCaptureSaveModeRawValue = DualCaptureSaveMode.separateFiles.rawValue
+        XCTAssertFalse(AppSettings.isCaptureProfileActive(dual))
+    }
+
     func testApplyCaptureProfileAppliesCameraFields() {
         withSavedCameraDefaults {
             Defaults[.cameraOverlayEnabled] = false
