@@ -19,10 +19,21 @@ final class MenuBarStateTests: XCTestCase {
     }
 
     func testRecordingDurationDisplayCapsAtExtendedReplayCapacityWhenEnabled() {
+        let previousModules = Defaults[.enabledFeatureModules]
+        let previousBufferDuration = Defaults[.bufferDurationSeconds]
+        let previousLongBufferEnabled = Defaults[.longBufferEnabled]
+        let previousLongBufferMinutes = Defaults[.longBufferDurationMinutes]
+        defer {
+            Defaults[.enabledFeatureModules] = previousModules
+            Defaults[.bufferDurationSeconds] = previousBufferDuration
+            Defaults[.longBufferEnabled] = previousLongBufferEnabled
+            Defaults[.longBufferDurationMinutes] = previousLongBufferMinutes
+        }
+
+        Defaults[.enabledFeatureModules] = ExperiencePreset.full.modules
         Defaults[.bufferDurationSeconds] = 30
         Defaults[.longBufferEnabled] = true
         Defaults[.longBufferDurationMinutes] = 5
-        defer { Defaults[.longBufferEnabled] = false }
         let state = MenuBarState()
         let start = Date(timeIntervalSinceReferenceDate: 1_000)
 
