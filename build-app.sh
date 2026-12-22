@@ -140,8 +140,8 @@ fi
 # Bundle.main.bundleURL form that does need patching.
 PATCHED_ACCESSOR=false
 for accessor in "$SCRATCH_DIR"/*-apple-macosx/"$BUILD_CONFIG"/*.build/DerivedSources/resource_bundle_accessor.swift; do
-  if [ -f "$accessor" ] && grep -q 'Bundle\.main\.bundleURL\.appendingPathComponent("[^"]*\.bundle")' "$accessor"; then
-    sed -i '' 's|Bundle.main.bundleURL.appendingPathComponent("\(.*\)_\1.bundle")|Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/\1_\1.bundle")|g' "$accessor"
+  if [ -f "$accessor" ] && grep -q 'Bundle\.main\.bundleURL\.appendingPathComponent("[^"/]*\.bundle")' "$accessor"; then
+    sed -i '' 's|Bundle.main.bundleURL.appendingPathComponent("\([^"/]*\)_\1.bundle")|Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/\1_\1.bundle")|g' "$accessor"
     PATCHED_ACCESSOR=true
   fi
 done

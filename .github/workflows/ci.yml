@@ -108,48 +108,50 @@ jobs:
         with:
           path: |
             .build
-            ~/Library/Caches/org.swift.swiftpm/manifests
-          key: spm2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ github.sha }}
+            ~/Library/Caches/org.swift.swiftpm
+          key: spm3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ github.sha }}
           restore-keys: |
-            spm2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-
-            spm2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
+            spm3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-
+            spm3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
 
       - name: Build
         run: |
           python3 - <<'PYCODE'
-          import os, subprocess
+          import json, os, subprocess
 
-          marker = '.build/.ci_cached_sha'
-          if not os.path.isfile(marker):
-              print('No incremental cache marker; running full build.')
+          meta_path = '.build/.ci_file_mtimes.json'
+          if not os.path.isfile(meta_path):
+              print('No incremental mtime map in cache; running full build.')
               raise SystemExit(0)
 
-          cached_sha = open(marker).read().strip()
-          if not cached_sha:
+          with open(meta_path) as f:
+              meta = json.load(f)
+          cached_sha = meta.get('sha', '')
+          saved_mtimes = meta.get('mtimes', {})
+          if not cached_sha or not saved_mtimes:
               raise SystemExit(0)
 
           if subprocess.run(['git', 'cat-file', '-e', f'{cached_sha}^{{commit}}']).returncode != 0:
               print(f'Cached commit {cached_sha} not reachable in git history; running full build.')
               raise SystemExit(0)
 
-          # Anchor every file unchanged since cached_sha strictly older than every artifact in .build.
-          anchor_mtime = os.path.getmtime(marker) - 3600.0
-          tracked = subprocess.check_output(['git', 'ls-files', '-z']).split(b'\0')
           changed = set(
-              subprocess.check_output(['git', 'diff', '--name-only', '-z', cached_sha, 'HEAD']).split(b'\0')
+              p.decode('utf-8', errors='surrogateescape')
+              for p in subprocess.check_output(['git', 'diff', '--name-only', '-z', cached_sha, 'HEAD']).split(b'\0')
+              if p
           )
-          changed.discard(b'')
 
+          # llbuild checks exact (mtime, size) equality against .build/build.db,
+          # so restore the exact nanosecond mtime recorded when the cache was built.
           restored = 0
-          for raw_path in tracked:
-              if not raw_path or raw_path in changed:
+          for path, mtime_ns in saved_mtimes.items():
+              if path in changed:
                   continue
-              path = raw_path.decode('utf-8', errors='surrogateescape')
               if os.path.isfile(path) and not os.path.islink(path):
-                  os.utime(path, (anchor_mtime, anchor_mtime))
+                  os.utime(path, ns=(mtime_ns, mtime_ns))
                   restored += 1
 
-          print(f'Incremental mtime sync against {cached_sha[:8]}: {restored} unchanged files anchored, {len(changed)} changed files kept fresh.')
+          print(f'Incremental mtime restore against {cached_sha[:8]}: {restored} unchanged files matched exact mtime, {len(changed)} changed files kept fresh.')
           PYCODE
 
           RESOLVE_FLAG=""
@@ -169,8 +171,8 @@ jobs:
           # never has to trigger a rebuild on warm cache hits.
           PATCHED_ACCESSOR=false
           for accessor in .build/*-apple-macosx/debug/*.build/DerivedSources/resource_bundle_accessor.swift; do
-            if [ -f "$accessor" ] && grep -q 'Bundle\.main\.bundleURL\.appendingPathComponent("[^"]*\.bundle")' "$accessor"; then
-              sed -i '' 's|Bundle.main.bundleURL.appendingPathComponent("\(.*\)_\1.bundle")|Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/\1_\1.bundle")|g' "$accessor"
+            if [ -f "$accessor" ] && grep -q 'Bundle\.main\.bundleURL\.appendingPathComponent("[^"/]*\.bundle")' "$accessor"; then
+              sed -i '' 's|Bundle.main.bundleURL.appendingPathComponent("\([^"/]*\)_\1.bundle")|Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/\1_\1.bundle")|g' "$accessor"
               PATCHED_ACCESSOR=true
             fi
           done
@@ -179,7 +181,20 @@ jobs:
             swift build --build-tests $RESOLVE_FLAG
           fi
 
-          git rev-parse HEAD > .build/.ci_cached_sha
+          python3 - <<'PYCODE'
+          import json, os, subprocess
+
+          sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          mtimes = {}
+          for raw in subprocess.check_output(['git', 'ls-files', '-z']).split(b'\0'):
+              if not raw:
+                  continue
+              path = raw.decode('utf-8', errors='surrogateescape')
+              if os.path.isfile(path) and not os.path.islink(path):
+                  mtimes[path] = os.stat(path).st_mtime_ns
+          with open('.build/.ci_file_mtimes.json', 'w') as f:
+              json.dump({'sha': sha, 'mtimes': mtimes}, f)
+          PYCODE
 
       - name: Save SwiftPM build cache
         if: steps.spm-cache.outputs.cache-hit != 'true'
@@ -187,33 +202,16 @@ jobs:
         with:
           path: |
             .build
-            ~/Library/Caches/org.swift.swiftpm/manifests
-          key: spm2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ github.sha }}
+            ~/Library/Caches/org.swift.swiftpm
+          key: spm3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ github.sha }}
 
       - name: Test
         run: |
-          set -euo pipefail
           XCTEST_BUNDLE=".build/debug/ReplayCapPackageTests.xctest"
           if [ -d "$XCTEST_BUNDLE" ]; then
-            mkdir -p /tmp/ci-test-logs
-            # Run XCTest directly via xcrun xctest in parallel with Swift Testing
-            # (bypasses SwiftPM's .build/.lock and overlaps both test frameworks).
-            xcrun xctest "$XCTEST_BUNDLE" > /tmp/ci-test-logs/xctest.log 2>&1 &
-            pid_xc=$!
-            swift test --skip-build --disable-xctest > /tmp/ci-test-logs/swift_testing.log 2>&1 &
-            pid_st=$!
-
-            rc=0
-            wait "$pid_xc" || rc=1
-            wait "$pid_st" || rc=1
-
-            echo "::group::XCTest output"
-            cat /tmp/ci-test-logs/xctest.log
-            echo "::endgroup::"
-            echo "::group::Swift Testing output"
-            cat /tmp/ci-test-logs/swift_testing.log
-            echo "::endgroup::"
-            exit "$rc"
+            # Xcode 26's xctest runs both XCTest and Swift Testing inside the bundle
+            # directly with zero SwiftPM startup overhead.
+            xcrun xctest "$XCTEST_BUNDLE"
           else
             swift test --skip-build
           fi
