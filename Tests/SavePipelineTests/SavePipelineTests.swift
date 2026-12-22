@@ -421,10 +421,26 @@ final class SavePipelineTests: XCTestCase {
             ))
         }
         let merged = try AudioTrackMixer.merge(systemAudioSamples: buffers, micAudioSamples: [])
-        let mono = merged.flatMap { floatSamples(in: $0) }.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
-        let markerFrame = try XCTUnwrap(mono.firstIndex { $0 > 0.5 })
+        var markerFrame: Int?
+        var frameOffset = 0
+        for sampleBuffer in merged {
+            let samples = floatSamples(in: sampleBuffer)
+            let stereoFrames = samples.count / 2
+            samples.withUnsafeBufferPointer { buf in
+                guard let base = buf.baseAddress else { return }
+                for frame in 0..<stereoFrames {
+                    if base[frame * 2] > 0.5 {
+                        markerFrame = frameOffset + frame
+                        return
+                    }
+                }
+            }
+            if markerFrame != nil { break }
+            frameOffset += stereoFrames
+        }
+        let foundMarkerFrame = try XCTUnwrap(markerFrame)
         let expected = Double(1_999 * frames) * 1.0001
-        XCTAssertEqual(Double(markerFrame), expected, accuracy: AudioTrackMixer.continuityToleranceFrames(sampleRate: 48_000) + 1)
+        XCTAssertEqual(Double(foundMarkerFrame), expected, accuracy: AudioTrackMixer.continuityToleranceFrames(sampleRate: 48_000) + 1)
     }
 
     private func makePCMSampleBuffer(
@@ -553,18 +569,17 @@ final class SavePipelineTests: XCTestCase {
     private func floatSamples(in sampleBuffer: CMSampleBuffer) -> [Float] {
         guard let dataBuffer = sampleBuffer.dataBuffer else { return [] }
         let byteCount = CMBlockBufferGetDataLength(dataBuffer)
-        var bytes = [UInt8](repeating: 0, count: byteCount)
-        let status = bytes.withUnsafeMutableBytes { rawBuffer in
+        let floatCount = byteCount / MemoryLayout<Float>.size
+        var floats = [Float](repeating: 0, count: floatCount)
+        let status = floats.withUnsafeMutableBytes { rawBuffer in
             CMBlockBufferCopyDataBytes(
                 dataBuffer,
                 atOffset: 0,
-                dataLength: byteCount,
+                dataLength: floatCount * MemoryLayout<Float>.size,
                 destination: rawBuffer.baseAddress!
             )
         }
         guard status == noErr else { return [] }
-        return bytes.withUnsafeBytes { rawBuffer in
-            Array(rawBuffer.bindMemory(to: Float.self))
-        }
+        return floats
     }
 }

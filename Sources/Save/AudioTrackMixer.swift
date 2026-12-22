@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 @preconcurrency import AVFoundation
 @preconcurrency import CoreMedia
@@ -100,8 +101,12 @@ enum AudioTrackMixer {
                 outputChannels: outputChannels
             )
 
-            for index in mixed.indices {
-                mixed[index] = min(max(mixed[index], -1), 1)
+            var low: Float = -1
+            var high: Float = 1
+            let sampleCount = vDSP_Length(mixed.count)
+            mixed.withUnsafeMutableBufferPointer { buffer in
+                guard let base = buffer.baseAddress else { return }
+                vDSP_vclip(base, 1, &low, &high, base, 1, sampleCount)
             }
 
             outputBuffers.append(
@@ -146,28 +151,67 @@ enum AudioTrackMixer {
                 let sourceOffset = Int(overlapStart - chunk.startFrame)
                 let outputOffset = Int(overlapStart - outputStartFrame)
 
-                if chunk.channels > outputChannels {
+                if chunk.channels == outputChannels {
+                    let count = frameCount * outputChannels
+                    let srcStart = sourceOffset * outputChannels
+                    let dstStart = outputOffset * outputChannels
+                    chunk.samples.withUnsafeBufferPointer { srcBuf in
+                        output.withUnsafeMutableBufferPointer { dstBuf in
+                            guard let srcBase = srcBuf.baseAddress,
+                                  let dstBase = dstBuf.baseAddress else { return }
+                            vDSP_vadd(
+                                dstBase + dstStart, 1,
+                                srcBase + srcStart, 1,
+                                dstBase + dstStart, 1,
+                                vDSP_Length(count)
+                            )
+                        }
+                    }
+                } else if chunk.channels > outputChannels {
                     // Fold extra channels onto the outputs in turn at full
                     // level (one live input among silent ones must not be
                     // turned down); the mix is clamped below.
-                    for frame in 0..<frameCount {
-                        let sourceBase = (sourceOffset + frame) * chunk.channels
-                        let outputBase = (outputOffset + frame) * outputChannels
-                        for sourceChannel in 0..<chunk.channels {
-                            output[outputBase + (sourceChannel % outputChannels)] +=
-                                chunk.samples[sourceBase + sourceChannel]
+                    let srcChannels = chunk.channels
+                    chunk.samples.withUnsafeBufferPointer { srcBuf in
+                        output.withUnsafeMutableBufferPointer { dstBuf in
+                            guard let srcBase = srcBuf.baseAddress,
+                                  let dstBase = dstBuf.baseAddress else { return }
+                            for frame in 0..<frameCount {
+                                let sourceBase = (sourceOffset + frame) * srcChannels
+                                let outputBase = (outputOffset + frame) * outputChannels
+                                for sourceChannel in 0..<srcChannels {
+                                    dstBase[outputBase + (sourceChannel % outputChannels)] +=
+                                        srcBase[sourceBase + sourceChannel]
+                                }
+                            }
                         }
                     }
                 } else {
-                    for frame in 0..<frameCount {
-                        let sourceFrame = sourceOffset + frame
-                        let outputFrame = outputOffset + frame
-                        for channel in 0..<outputChannels {
-                            let sourceChannel = chunk.channels == 1
-                                ? 0
-                                : min(channel, chunk.channels - 1)
-                            output[(outputFrame * outputChannels) + channel] +=
-                                chunk.samples[(sourceFrame * chunk.channels) + sourceChannel]
+                    let srcChannels = chunk.channels
+                    chunk.samples.withUnsafeBufferPointer { srcBuf in
+                        output.withUnsafeMutableBufferPointer { dstBuf in
+                            guard let srcBase = srcBuf.baseAddress,
+                                  let dstBase = dstBuf.baseAddress else { return }
+                            if srcChannels == 1, outputChannels == 2 {
+                                for frame in 0..<frameCount {
+                                    let sample = srcBase[sourceOffset + frame]
+                                    let outIdx = (outputOffset + frame) * 2
+                                    dstBase[outIdx] += sample
+                                    dstBase[outIdx + 1] += sample
+                                }
+                            } else {
+                                for frame in 0..<frameCount {
+                                    let sourceFrame = sourceOffset + frame
+                                    let outputFrame = outputOffset + frame
+                                    for channel in 0..<outputChannels {
+                                        let sourceChannel = srcChannels == 1
+                                            ? 0
+                                            : min(channel, srcChannels - 1)
+                                        dstBase[(outputFrame * outputChannels) + channel] +=
+                                            srcBase[(sourceFrame * srcChannels) + sourceChannel]
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -325,8 +369,8 @@ private struct PCMTrack {
             let copyByteCount = min(byteCount, availableBytes)
             guard byteCount > 0, copyByteCount > 0 else { continue }
 
-            var bytes = [UInt8](repeating: 0, count: byteCount)
-            let status = bytes.withUnsafeMutableBytes { buffer in
+            var storedFloats = [Float](repeating: 0, count: frameCount * channels)
+            let status = storedFloats.withUnsafeMutableBytes { buffer in
                 guard let baseAddress = buffer.baseAddress else {
                     return OSStatus(kCMBlockBufferBadPointerParameterErr)
                 }
@@ -339,10 +383,6 @@ private struct PCMTrack {
             }
             guard status == noErr else {
                 throw AudioTrackMixError.cannotCopyAudioData(status)
-            }
-
-            let storedFloats = bytes.withUnsafeBytes { rawBuffer in
-                Array(rawBuffer.bindMemory(to: Float.self))
             }
             let floats: [Float]
             if isNonInterleaved, channels > 1 {
@@ -410,10 +450,16 @@ private struct PCMTrack {
         channelCount: Int
     ) -> [Float] {
         var interleaved = [Float](repeating: 0, count: planarSamples.count)
-        for channel in 0..<channelCount {
-            let planeStart = channel * frameCount
-            for frame in 0..<frameCount {
-                interleaved[(frame * channelCount) + channel] = planarSamples[planeStart + frame]
+        planarSamples.withUnsafeBufferPointer { srcBuf in
+            interleaved.withUnsafeMutableBufferPointer { dstBuf in
+                guard let srcBase = srcBuf.baseAddress,
+                      let dstBase = dstBuf.baseAddress else { return }
+                for channel in 0..<channelCount {
+                    let planeStart = channel * frameCount
+                    for frame in 0..<frameCount {
+                        dstBase[(frame * channelCount) + channel] = srcBase[planeStart + frame]
+                    }
+                }
             }
         }
         return interleaved

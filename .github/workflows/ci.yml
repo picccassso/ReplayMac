@@ -4,7 +4,31 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'context/**'
+      - 'App Store Photos/**'
+      - 'app_photos/**'
+      - '.gitignore'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'context/**'
+      - 'App Store Photos/**'
+      - 'app_photos/**'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      universal_release:
+        description: 'Build full universal (arm64 + x86_64) Release app bundle'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -16,36 +40,92 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Select an Xcode with Liquid Glass SDK support
+        id: xcode
         run: |
-          developer_dir=$(python3 - <<'PYCODE'
-          import glob, os, subprocess
-          candidates = []
-          for app in glob.glob('/Applications/Xcode*.app'):
-              directory = app + '/Contents/Developer'
-              result = subprocess.run(
-                  ['xcrun', '--sdk', 'macosx', '--show-sdk-version'],
-                  env={**os.environ, 'DEVELOPER_DIR': directory},
-                  capture_output=True, text=True,
-              )
-              if result.returncode == 0:
-                  version = tuple(int(part) for part in result.stdout.strip().split('.'))
-                  if version >= (26,):
-                      candidates.append((version, directory))
-          if not candidates:
-              raise SystemExit('Xcode 26+ with a macOS 26+ SDK is required for Liquid Glass')
-          print(max(candidates)[1])
+          python3 - <<'PYCODE'
+          import glob, os, plistlib, subprocess
+
+          def inspect_dev_dir(dev_dir):
+              app_contents = os.path.dirname(dev_dir)
+              sdk_plists = glob.glob(os.path.join(
+                  dev_dir, 'Platforms/MacOSX.platform/Developer/SDKs/MacOSX*.sdk/SDKSettings.plist'
+              ))
+              best_sdk = None
+              for sdk_plist in sdk_plists:
+                  try:
+                      with open(sdk_plist, 'rb') as f:
+                          data = plistlib.load(f)
+                      ver_str = str(data.get('Version', ''))
+                      ver = tuple(int(p) for p in ver_str.split('.') if p.isdigit())
+                      if ver and (best_sdk is None or ver > best_sdk[0]):
+                          best_sdk = (ver, ver_str)
+                  except Exception:
+                      pass
+              if not best_sdk:
+                  return None
+              xcode_ver, xcode_build = 'unknown', 'unknown'
+              ver_plist = os.path.join(app_contents, 'version.plist')
+              if os.path.isfile(ver_plist):
+                  with open(ver_plist, 'rb') as f:
+                      vdata = plistlib.load(f)
+                  xcode_ver = str(vdata.get('CFBundleShortVersionString', 'unknown'))
+                  xcode_build = str(vdata.get('ProductBuildVersion', 'unknown'))
+              return best_sdk[0], best_sdk[1], xcode_ver, xcode_build, dev_dir
+
+          # Fast path: use the runner's already-selected Xcode if it has macOS 26+ SDK
+          current_dir = subprocess.check_output(['xcode-select', '-p'], text=True).strip()
+          chosen = inspect_dev_dir(current_dir)
+          needs_switch = False
+          if not chosen or chosen[0] < (26,):
+              candidates = []
+              for app in glob.glob('/Applications/Xcode*.app'):
+                  info = inspect_dev_dir(os.path.join(app, 'Contents/Developer'))
+                  if info and info[0] >= (26,):
+                      candidates.append(info)
+              if not candidates:
+                  raise SystemExit('Xcode 26+ with a macOS 26+ SDK is required for Liquid Glass')
+              chosen = max(candidates, key=lambda c: c[0])
+              needs_switch = (os.path.realpath(chosen[4]) != os.path.realpath(current_dir))
+
+          _, sdk_ver, xcode_ver, xcode_build, dev_dir = chosen
+          if needs_switch:
+              subprocess.run(['sudo', 'xcode-select', '--switch', dev_dir], check=True)
+
+          print(f'Xcode {xcode_ver} ({xcode_build}), macOS SDK {sdk_ver}, DEVELOPER_DIR={dev_dir}')
+          gh_out = os.environ.get('GITHUB_OUTPUT')
+          if gh_out:
+              with open(gh_out, 'a') as f:
+                  f.write(f'version={xcode_ver}\n')
+                  f.write(f'build={xcode_build}\n')
+                  f.write(f'sdk={sdk_ver}\n')
           PYCODE
-          )
-          sudo xcode-select --switch "$developer_dir"
-          xcodebuild -version
-          xcrun --sdk macosx --show-sdk-version
-          swift --version
+
+      - name: Restore SwiftPM build cache
+        id: spm-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
 
       - name: Build
-        run: swift build
+        run: swift build --build-tests
+
+      - name: Save SwiftPM build cache
+        if: steps.spm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
 
       - name: Test
-        run: swift test
+        run: swift test --skip-build
 
       - name: Build App Bundle
-        run: ./build-app.sh
+        run: |
+          if [ "${{ inputs.universal_release }}" = "true" ]; then
+            ./build-app.sh
+          else
+            ./build-app.sh --debug --native-arch --skip-build
+          fi

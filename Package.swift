@@ -71,6 +71,7 @@ let package = Package(
             ],
             path: "Sources/Save",
             linkerSettings: [
+                .linkedFramework("Accelerate"),
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("CoreMedia")
             ]

@@ -17,22 +17,55 @@ ICON_PATH="$ROOT_DIR/Resources/ReplayCap.icns"
 # signing and a provisioning profile via Xcode/Transporter.
 APP_NAME="ReplayMac"
 APPSTORE_FLAG=""
+BUILD_CONFIG="release"
+SKIP_INITIAL_BUILD=false
 # Universal (arm64 + x86_64) so the app runs on Intel Macs too. Rosetta does
 # not help here — it translates Intel to ARM, not the reverse — so an Intel
 # Mac needs a real x86_64 slice. Multi-arch builds land in
 # .build/apple/Products/Release rather than the per-arch directory.
 ARCH_FLAGS="--arch arm64 --arch x86_64"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --appstore)
+      APP_NAME="ReplayCap"
+      APPSTORE_FLAG="-Xswiftc -DAPPSTORE"
+      ENTITLEMENTS="$ROOT_DIR/Resources/ReplayCap.appstore.entitlements"
+      printf 'Building Mac App Store variant (update checker disabled).\n'
+      ;;
+    --debug)
+      BUILD_CONFIG="debug"
+      ;;
+    --native-arch)
+      ARCH_FLAGS=""
+      ;;
+    --skip-build)
+      SKIP_INITIAL_BUILD=true
+      ;;
+    -h|--help)
+      cat <<'EOF'
+Usage: ./build-app.sh [--appstore] [--debug] [--native-arch] [--skip-build]
+
+  --appstore     Build the Mac App Store variant (ReplayCap, -DAPPSTORE).
+  --debug        Build using the debug configuration instead of release.
+  --native-arch  Build only for the host architecture instead of universal.
+  --skip-build   Skip the initial swift build if the binary is already built.
+EOF
+      exit 0
+      ;;
+    *)
+      printf 'Unknown option: %s\n' "$1" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
 # SDK_VERSION is used by vtool to stamp linked platform metadata onto the binary
 SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
 if [ "${SDK_VERSION%%.*}" -lt 26 ]; then
   printf 'Xcode 26 or later with a macOS 26+ SDK is required.\n' >&2
   exit 1
-fi
-if [ "${1:-}" = "--appstore" ]; then
-  APP_NAME="ReplayCap"
-  APPSTORE_FLAG="-Xswiftc -DAPPSTORE"
-  ENTITLEMENTS="$ROOT_DIR/Resources/ReplayCap.appstore.entitlements"
-  printf 'Building Mac App Store variant (update checker disabled).\n'
 fi
 # Allow local review builds alongside an app that is currently running.
 APP_DIR="${REPLAYMAC_BUILD_OUTPUT_DIR:-$ROOT_DIR/dist}/${APP_NAME}.app"
@@ -89,9 +122,11 @@ else
   printf 'Using signing identity: %s\n' "$SIGN_IDENTITY"
 fi
 
-# Build once so SPM generates resource bundle accessors
-# shellcheck disable=SC2086  # Build flag lists are intentionally word-split
-swift build -c release --package-path "$ROOT_DIR" $SCRATCH_FLAGS $ARCH_FLAGS $APPSTORE_FLAG
+if [ "$SKIP_INITIAL_BUILD" = false ]; then
+  # Build once so SPM generates resource bundle accessors
+  # shellcheck disable=SC2086  # Build flag lists are intentionally word-split
+  swift build -c "$BUILD_CONFIG" --package-path "$ROOT_DIR" $SCRATCH_FLAGS $ARCH_FLAGS $APPSTORE_FLAG
+fi
 
 # Patch generated accessors to load bundles from Contents/Resources
 # instead of the app root, which avoids breaking code signing.
@@ -103,20 +138,24 @@ swift build -c release --package-path "$ROOT_DIR" $SCRATCH_FLAGS $ARCH_FLAGS $AP
 # directories globbed below. Kept as a guard for thin builds (empty
 # ARCH_FLAGS), where the native build system emits the naive
 # Bundle.main.bundleURL form that does need patching.
-for accessor in "$SCRATCH_DIR"/*-apple-macosx/release/*.build/DerivedSources/resource_bundle_accessor.swift; do
-  if [ -f "$accessor" ]; then
+PATCHED_ACCESSOR=false
+for accessor in "$SCRATCH_DIR"/*-apple-macosx/"$BUILD_CONFIG"/*.build/DerivedSources/resource_bundle_accessor.swift; do
+  if [ -f "$accessor" ] && grep -q 'Bundle\.main\.bundleURL\.appendingPathComponent("[^"]*\.bundle")' "$accessor"; then
     sed -i '' 's|Bundle.main.bundleURL.appendingPathComponent("\(.*\)_\1.bundle")|Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/\1_\1.bundle")|g' "$accessor"
+    PATCHED_ACCESSOR=true
   fi
 done
 
-# Rebuild so the patched accessors are compiled in
-# shellcheck disable=SC2086
-swift build -c release --package-path "$ROOT_DIR" $SCRATCH_FLAGS $ARCH_FLAGS $APPSTORE_FLAG
+# Only rebuild if a generated accessor was actually patched
+if [ "$PATCHED_ACCESSOR" = true ]; then
+  # shellcheck disable=SC2086
+  swift build -c "$BUILD_CONFIG" --package-path "$ROOT_DIR" $SCRATCH_FLAGS $ARCH_FLAGS $APPSTORE_FLAG
+fi
 
 # ARCH_FLAGS must be repeated here: without them SwiftPM reports the per-arch
 # path and we would ship a thin binary out of a universal build.
 # shellcheck disable=SC2086
-BIN_DIR="$(swift build -c release --show-bin-path --package-path "$ROOT_DIR" $SCRATCH_FLAGS $ARCH_FLAGS)"
+BIN_DIR="$(swift build -c "$BUILD_CONFIG" --show-bin-path --package-path "$ROOT_DIR" $SCRATCH_FLAGS $ARCH_FLAGS)"
 BIN_PATH="$BIN_DIR/$BIN_NAME"
 
 if [ -d "$APP_DIR" ] && ! rm -rf "$APP_DIR" 2>/dev/null; then

@@ -1,7 +1,10 @@
+import Accelerate
+import Foundation
+import Testing
 import XCTest
-import AVFoundation
-import CoreMedia
-import CoreVideo
+@preconcurrency import AVFoundation
+@preconcurrency import CoreMedia
+@preconcurrency import CoreVideo
 @testable import Audio
 @testable import Encode
 @testable import RingBuffer
@@ -18,156 +21,167 @@ import CoreVideo
 /// capture, short buffers) are injected one scenario at a time, so a new
 /// timing bug anywhere in the pipeline shows up here as markers drifting
 /// apart, silence where there should be sound, or a clip of the wrong length.
-final class AVSyncHarnessTests: XCTestCase {
-    private var outputDirectory: URL!
-
-    override func setUpWithError() throws {
-        outputDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("AVSyncHarnessTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
-    }
-
-    override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: outputDirectory)
-    }
-
-    func testSteadyMotionStaysInSync() async throws {
-        var scenario = Scenario(duration: 45, saveAt: 45, replaySeconds: 30)
+@Suite("AVSyncHarnessTests")
+struct AVSyncHarnessTests {
+    @Test func testSteadyMotionStaysInSync() async throws {
+        var scenario = AVSyncHarness.Scenario(duration: 45, saveAt: 45, replaySeconds: 30)
         scenario.markers = [20, 30, 40]
-        try await run(scenario)
+        try await AVSyncHarness.run(scenario)
     }
 
     /// No frames at all while the screen is still: the encoder's repeats keep
     /// the buffer on the clock, so the clip still ends at the save.
-    func testStillScreenStaysInSync() async throws {
-        var scenario = Scenario(duration: 50, saveAt: 50, replaySeconds: 30)
+    @Test func testStillScreenStaysInSync() async throws {
+        var scenario = AVSyncHarness.Scenario(duration: 50, saveAt: 50, replaySeconds: 30)
         scenario.stillRanges = [25...50]
         scenario.markers = [22, 24]
-        try await run(scenario)
+        try await AVSyncHarness.run(scenario)
     }
 
     /// A real-time encoder drops frames under load. Each drop used to shift
     /// every later frame one frame earlier (issue #16).
-    func testEncoderDropsStayInSync() async throws {
-        var scenario = Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
+    @Test func testEncoderDropsStayInSync() async throws {
+        var scenario = AVSyncHarness.Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
         scenario.dropsFrame = { index in index % 5 == 1 || index % 5 == 3 }
         scenario.markers = [35, 45, 55]
-        try await run(scenario)
+        try await AVSyncHarness.run(scenario)
     }
 
     /// System audio stalls for longer than capture papers over with silence.
-    func testSystemAudioDropoutStaysInSyncWhenMerged() async throws {
-        var scenario = Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
+    @Test func testSystemAudioDropoutStaysInSyncWhenMerged() async throws {
+        var scenario = AVSyncHarness.Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
         scenario.systemAudioDropouts = [35...43]
         scenario.microphone = true
         scenario.markers = [32, 47, 55]
-        try await run(scenario)
+        try await AVSyncHarness.run(scenario)
     }
 
-    func testSystemAudioDropoutStaysInSyncInSeparateTracks() async throws {
-        var scenario = Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
+    @Test func testSystemAudioDropoutStaysInSyncInSeparateTracks() async throws {
+        var scenario = AVSyncHarness.Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
         scenario.systemAudioDropouts = [35...43]
         scenario.microphone = true
         scenario.mergeAudioTracks = false
         scenario.markers = [32, 47, 55]
-        try await run(scenario)
+        try await AVSyncHarness.run(scenario)
     }
 
     /// The buffer holds less than the requested window: save what there is.
-    func testShortBufferStaysInSync() async throws {
-        var scenario = Scenario(duration: 12, saveAt: 12, replaySeconds: 30)
+    @Test func testShortBufferStaysInSync() async throws {
+        var scenario = AVSyncHarness.Scenario(duration: 12, saveAt: 12, replaySeconds: 30)
         scenario.markers = [5, 10]
         scenario.expectedLength = 12
-        try await run(scenario)
+        try await AVSyncHarness.run(scenario)
     }
 
     /// Capture paused (no frames, no repeats, no audio) well before the save:
     /// the clip falls back to the last footage recorded.
-    func testSaveAfterCapturePausedUsesLastFootage() async throws {
-        var scenario = Scenario(duration: 40, saveAt: 60, replaySeconds: 30)
+    @Test func testSaveAfterCapturePausedUsesLastFootage() async throws {
+        var scenario = AVSyncHarness.Scenario(duration: 40, saveAt: 60, replaySeconds: 30)
         scenario.markers = [25, 35]
         scenario.expectedAnchoredToClock = false
-        try await run(scenario)
+        try await AVSyncHarness.run(scenario)
     }
 
-    func testSaveWindowEndsAtTheClockWhileCaptureIsLive() {
+    @Test func testSaveWindowEndsAtTheClockWhileCaptureIsLive() {
         let now = CMTime(value: 100_000, timescale: 1_000)
         let live = ClipSaver.saveWindow(now: now, newestVideoEnd: CMTime(value: 99_700, timescale: 1_000), lastSeconds: 30)
-        XCTAssertTrue(live.anchoredToClock)
-        XCTAssertEqual(live.end.seconds, 100, accuracy: 0.0001)
-        XCTAssertEqual(live.start.seconds, 70, accuracy: 0.0001)
+        #expect(live.anchoredToClock)
+        #expect(abs(live.end.seconds - 100) <= 0.0001)
+        #expect(abs(live.start.seconds - 70) <= 0.0001)
 
         let stale = ClipSaver.saveWindow(now: now, newestVideoEnd: CMTime(value: 90_000, timescale: 1_000), lastSeconds: 30)
-        XCTAssertFalse(stale.anchoredToClock)
-        XCTAssertEqual(stale.end.seconds, 90, accuracy: 0.0001)
-        XCTAssertEqual(stale.start.seconds, 60, accuracy: 0.0001)
+        #expect(!stale.anchoredToClock)
+        #expect(abs(stale.end.seconds - 90) <= 0.0001)
+        #expect(abs(stale.start.seconds - 60) <= 0.0001)
     }
 
     /// Memory pressure trims every buffer mid-session. Video can only trim
     /// whole keyframe groups and keeps more than it was asked to; audio must
     /// keep the same history, or a save right after opens on silence.
-    func testMemoryPressureTrimKeepsAudioUnderAllVideo() async throws {
-        var scenario = Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
+    @Test func testMemoryPressureTrimKeepsAudioUnderAllVideo() async throws {
+        var scenario = AVSyncHarness.Scenario(duration: 60, saveAt: 60, replaySeconds: 30)
         scenario.trim = (at: 50.05, toSeconds: 10)
         scenario.markers = [53, 57]
         scenario.microphone = true
         scenario.checksLength = false
-        try await run(scenario)
+        try await AVSyncHarness.run(scenario)
     }
 
     /// A 4-input interface used to crash the clip writer (AAC with more than
     /// two channels and no layout). It is folded down to stereo now.
-    func testFourChannelMicStaysInSyncInSeparateTracks() async throws {
-        var scenario = Scenario(duration: 45, saveAt: 45, replaySeconds: 30)
+    @Test func testFourChannelMicStaysInSyncInSeparateTracks() async throws {
+        var scenario = AVSyncHarness.Scenario(duration: 45, saveAt: 45, replaySeconds: 30)
         scenario.microphone = true
         scenario.micChannels = 4
         scenario.mergeAudioTracks = false
         scenario.markers = [20, 30, 40]
-        try await run(scenario)
+        try await AVSyncHarness.run(scenario)
     }
 
-    func testFourChannelMicStaysInSyncWhenMerged() async throws {
-        var scenario = Scenario(duration: 45, saveAt: 45, replaySeconds: 30)
+    @Test func testFourChannelMicStaysInSyncWhenMerged() async throws {
+        var scenario = AVSyncHarness.Scenario(duration: 45, saveAt: 45, replaySeconds: 30)
         scenario.microphone = true
         scenario.micChannels = 4
         scenario.markers = [20, 30, 40]
-        try await run(scenario)
+        try await AVSyncHarness.run(scenario)
     }
 
     /// Both displays' samples are taken before either file is written, so
     /// display 2 losing frames during display 1's write changes nothing.
-    func testDualDisplaySaveTakesBothDisplaysBeforeWriting() async throws {
-        let clock = SimulatedClock(Self.hostTime(0))
-        var buffers: [VideoRingBuffer] = []
-        for seed in 0..<2 {
-            let buffer = VideoRingBuffer(timeCap: 33)
-            let encoder = VideoEncoder(idleRefreshEnabled: false, clock: { clock.now })
-            encoder.outputHandler = { buffer.append(encodedSample: $0) }
-            try encoder.start(width: 64, height: 64, fps: 30, codec: .h264, bitrate: 1_000_000)
-            for index in 0..<(40 * 30) {
-                let t = Double(index) * Self.frameInterval
-                clock.now = Self.hostTime(t)
-                encoder.encode(sampleBuffer: try Self.makeFrame(level: 40 + (index + seed) % 110, at: Self.hostTime(t)))
+    @Test func testDualDisplaySaveTakesBothDisplaysBeforeWriting() async throws {
+        try await AVSyncHarness.withOutputDirectory { outputDirectory in
+            let clock = AVSyncHarness.SimulatedClock(AVSyncHarness.hostTime(0))
+            let buffers: [VideoRingBuffer] = try await AVSyncHarness.runBlocking {
+                let frameFactory = try AVSyncHarness.FrameFactory()
+                var created: [VideoRingBuffer] = []
+                for seed in 0..<2 {
+                    let buffer = VideoRingBuffer(timeCap: 33)
+                    let encoder = VideoEncoder(idleRefreshEnabled: false, clock: { clock.now })
+                    encoder.outputHandler = { buffer.append(encodedSample: $0) }
+                    try encoder.start(width: 64, height: 64, fps: 30, codec: .h264, bitrate: 1_000_000)
+                    for index in 0..<(40 * 30) {
+                        let t = Double(index) * AVSyncHarness.frameInterval
+                        clock.now = AVSyncHarness.hostTime(t)
+                        encoder.encode(sampleBuffer: try frameFactory.makeFrame(level: 40 + (index + seed) % 110, at: AVSyncHarness.hostTime(t)))
+                    }
+                    encoder.stop()
+                    created.append(buffer)
+                }
+                return created
             }
-            encoder.stop()
-            buffers.append(buffer)
-        }
 
-        let saveTime = Self.hostTime(40)
-        let saver = ClipSaver(
-            videoRingBuffer: buffers[0],
-            dualDisplay1VideoRingBuffer: buffers[0],
-            dualDisplay2VideoRingBuffer: buffers[1],
-            clock: { saveTime }
-        )
-        let display2 = buffers[1]
-        await saver.setAfterDualSelection { display2.clear() }
-        let urls = try await saver.saveDualDisplayClips(lastSeconds: 30, outputDirectory: outputDirectory)
-        XCTAssertEqual(urls.count, 2)
-        for url in urls {
-            let length = try await AVURLAsset(url: url).load(.duration).seconds
-            XCTAssertEqual(length, 30, accuracy: 0.1, url.lastPathComponent)
+            let saveTime = AVSyncHarness.hostTime(40)
+            let saver = ClipSaver(
+                videoRingBuffer: buffers[0],
+                dualDisplay1VideoRingBuffer: buffers[0],
+                dualDisplay2VideoRingBuffer: buffers[1],
+                clock: { saveTime }
+            )
+            let display2 = buffers[1]
+            await saver.setAfterDualSelection { display2.clear() }
+            let urls = try await saver.saveDualDisplayClips(lastSeconds: 30, outputDirectory: outputDirectory)
+            #expect(urls.count == 2)
+            for url in urls {
+                let length = try await AVURLAsset(url: url).load(.duration).seconds
+                #expect(abs(length - 30) <= 0.1, "\(url.lastPathComponent)")
+            }
         }
+    }
+}
+
+/// Kept as an XCTestCase so it runs outside the parallel Swift Testing video-encoder
+/// swarm; `LongBufferRecorder` uses a real-time writer that asserts zero backpressure drops.
+final class ExtendedReplayAVSyncTests: XCTestCase {
+    private var outputDirectory: URL!
+
+    override func setUpWithError() throws {
+        outputDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ExtendedReplayAVSyncTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: outputDirectory)
     }
 
     /// Extended replay writes audio straight into segment files; a system
@@ -177,35 +191,34 @@ final class AVSyncHarnessTests: XCTestCase {
         let duration = 40.0
         let markers = [10.0, 30.0, 36.0]
         let dropout = 15.0...23.0
-        let clock = SimulatedClock(Self.hostTime(0))
+        let clock = AVSyncHarness.SimulatedClock(AVSyncHarness.hostTime(0))
+        let frameFactory = try AVSyncHarness.FrameFactory()
 
-        let encoded = EncodedFrames()
+        let encoded = AVSyncHarness.EncodedFrames()
         let encoder = VideoEncoder(idleRefreshEnabled: false, clock: { clock.now })
         encoder.outputHandler = { encoded.append($0) }
         try encoder.start(width: 64, height: 64, fps: 30, codec: .h264, bitrate: 1_000_000)
         for index in 0..<Int(duration * 30) {
-            let t = Double(index) * Self.frameInterval
-            clock.now = Self.hostTime(t)
-            let isMarker = markers.contains { t >= $0 && t < $0 + Self.frameInterval }
-            encoder.encode(sampleBuffer: try Self.makeFrame(level: isMarker ? 255 : 40 + (index * 7) % 110, at: Self.hostTime(t)))
+            let t = Double(index) * AVSyncHarness.frameInterval
+            clock.now = AVSyncHarness.hostTime(t)
+            let isMarker = markers.contains { t >= $0 && t < $0 + AVSyncHarness.frameInterval }
+            encoder.encode(sampleBuffer: try frameFactory.makeFrame(level: isMarker ? 255 : 40 + (index * 7) % 110, at: AVSyncHarness.hostTime(t)))
         }
         encoder.stop()
 
         // Audio as SystemAudioCapture delivers it: up to 5 s of the dropout
         // filled with silence, the rest left as a hole.
-        let audio = AudioSamples()
+        let audio = AVSyncHarness.AudioSamples()
         let systemCapture = SystemAudioCapture()
         systemCapture.setHandler { audio.append($0) }
         var audioFrame: Int64 = 0
-        var phase = 0.0
-        while Double(audioFrame) / Self.sampleRate < duration {
-            let t = Double(audioFrame) / Self.sampleRate
-            let sample = try Self.makeAudio(startFrame: audioFrame, phase: phase, clicks: markers)
+        while Double(audioFrame) / AVSyncHarness.sampleRate < duration {
+            let t = Double(audioFrame) / AVSyncHarness.sampleRate
+            let sample = try AVSyncHarness.makeAudio(startFrame: audioFrame, clicks: markers)
             if !dropout.contains(t) {
                 systemCapture.process(sampleBuffer: sample)
             }
-            phase += 2 * Double.pi * 440 * Double(Self.chunkFrames) / Self.sampleRate
-            audioFrame += Int64(Self.chunkFrames)
+            audioFrame += Int64(AVSyncHarness.chunkFrames)
         }
 
         let recorder = LongBufferRecorder()
@@ -231,27 +244,29 @@ final class AVSyncHarnessTests: XCTestCase {
         await recorder.stop(deleteSegments: true)
 
         let asset = AVURLAsset(url: url)
-        let flashes = try await Self.whiteFrameTimes(of: asset)
+        let flashes = try await AVSyncHarness.whiteFrameTimes(of: asset)
         let audioTracks = try await asset.loadTracks(withMediaType: .audio)
         let audioTrack = try XCTUnwrap(audioTracks.first)
-        let analysis = try await Self.analyseAudio(of: asset, track: audioTrack)
+        let analysis = try await AVSyncHarness.analyseAudio(of: asset, track: audioTrack)
         XCTAssertEqual(flashes.count, markers.count, "flashes \(flashes)")
         XCTAssertEqual(analysis.clicks.count, markers.count, "clicks \(analysis.clicks)")
         for (flash, click) in zip(flashes, analysis.clicks) {
-            XCTAssertEqual(click, flash, accuracy: Self.frameInterval + 0.02, "click at \(click)s vs flash at \(flash)s")
+            XCTAssertEqual(click, flash, accuracy: AVSyncHarness.frameInterval + 0.02, "click at \(click)s vs flash at \(flash)s")
         }
     }
+}
 
-    // MARK: - Scenario
+// MARK: - Shared Harness Helpers
 
-    private struct Scenario {
+private enum AVSyncHarness {
+    struct Scenario: Sendable {
         var duration: Double
         var saveAt: Double
         var replaySeconds: Double
         var markers: [Double] = []
         var stillRanges: [ClosedRange<Double>] = []
         var systemAudioDropouts: [ClosedRange<Double>] = []
-        var dropsFrame: (Int) -> Bool = { _ in false }
+        var dropsFrame: @Sendable (Int) -> Bool = { _ in false }
         var microphone = false
         var micChannels = 2
         var mergeAudioTracks = true
@@ -271,195 +286,300 @@ final class AVSyncHarnessTests: XCTestCase {
         func isMarker(_ t: Double, within: Double) -> Bool { markers.contains { t >= $0 && t < $0 + within } }
     }
 
-    private static let base = 1_000.0
-    private static let frameInterval = 1.0 / 30
-    private static let sampleRate = 48_000.0
-    private static let chunkFrames = 1_024
-    private static let clickSeconds = 0.05
-    private static let baselineAmplitude: Float = 0.05
-    private static let clickAmplitude: Float = 0.8
+    static let base = 1_000.0
+    static let frameInterval = 1.0 / 30
+    static let sampleRate = 48_000.0
+    static let chunkFrames = 1_024
+    static let clickSeconds = 0.05
+    static let baselineAmplitude: Float = 0.05
+    static let clickAmplitude: Float = 0.8
 
-    private func run(_ scenario: Scenario, file: StaticString = #filePath, line: UInt = #line) async throws {
-        let timeCap = scenario.replaySeconds + AppSettings.ringBufferHeadroomSeconds
-        let videoBuffer = VideoRingBuffer(timeCap: timeCap)
-        let systemBuffer = AudioRingBuffer(timeCap: timeCap, memoryCap: 500_000_000)
-        let micBuffer = AudioRingBuffer(timeCap: timeCap, memoryCap: 500_000_000)
-        systemBuffer.retainHistory(coveredBy: [videoBuffer])
-        micBuffer.retainHistory(coveredBy: [videoBuffer])
+    // 440 Hz at 48 kHz has an exact period of 1,200 samples (440/48000 = 11/1200).
+    // 1,000 Hz at 48 kHz has an exact period of 48 samples (1000/48000 = 1/48).
+    private static let baselinePeriod = 1_200
+    private static let clickPeriod = 48
+    private static let baselineTable: [Float] = (0..<baselinePeriod).map { i in
+        baselineAmplitude * Float(sin(2 * Double.pi * 440 * Double(i) / sampleRate))
+    }
+    private static let clickTable: [Float] = (0..<clickPeriod).map { i in
+        clickAmplitude * Float(sin(2 * Double.pi * 1_000 * Double(i) / sampleRate))
+    }
 
-        let systemCapture = SystemAudioCapture()
-        systemCapture.setHandler { systemBuffer.append($0) }
+    private static let audioFormatCache = AudioFormatCache()
 
-        let clock = SimulatedClock(Self.hostTime(0))
-        let encoder = VideoEncoder(idleRefreshEnabled: false, clock: { clock.now })
-        encoder.outputHandler = { videoBuffer.append(encodedSample: $0) }
-        let droppedTimes = DroppedTimes()
-        encoder.simulatesDroppedFrame = { droppedTimes.contains($0) }
-        try encoder.start(width: 64, height: 64, fps: 30, codec: .h264, bitrate: 1_000_000)
-
-        // Drive video, the encoder's idle clock and both audio sources in
-        // time order, as capture would deliver them.
-        var frameIndex = 0
-        var nextFrame = 0.0
-        var nextTick = 0.0
-        var audioFrame: Int64 = 0
-        var phase = 0.0
-        var pendingTrim = scenario.trim
-        while true {
-            let nextAudio = Double(audioFrame) / Self.sampleRate
-            let t = min(nextFrame, nextTick, nextAudio)
-            if t >= scenario.duration { break }
-            clock.now = Self.hostTime(t)
-
-            if let trim = pendingTrim, t >= trim.at {
-                videoBuffer.trimToDuration(maxSeconds: trim.toSeconds)
-                systemBuffer.trimToDuration(maxSeconds: trim.toSeconds)
-                micBuffer.trimToDuration(maxSeconds: trim.toSeconds)
-                pendingTrim = nil
+    static func runBlocking<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    continuation.resume(returning: try work())
+                } catch {
+                    continuation.resume(throwing: error)
+                }
             }
+        }
+    }
 
-            if t == nextAudio {
-                let systemOut = scenario.isSystemAudioOut(t)
-                let system = try Self.makeAudio(startFrame: audioFrame, phase: phase, clicks: scenario.markers)
-                if !systemOut {
-                    systemCapture.process(sampleBuffer: system)
-                }
-                if scenario.microphone {
-                    micBuffer.append(try Self.makeAudio(startFrame: audioFrame, phase: phase, clicks: scenario.markers, channels: scenario.micChannels))
-                }
-                phase += 2 * Double.pi * 440 * Double(Self.chunkFrames) / Self.sampleRate
-                audioFrame += Int64(Self.chunkFrames)
-            } else if t == nextFrame {
-                if !scenario.isStill(t) {
-                    let isMarker = scenario.isMarker(t, within: Self.frameInterval)
-                    let pts = Self.hostTime(t)
-                    if !isMarker && scenario.dropsFrame(frameIndex) {
-                        droppedTimes.insert(pts)
+    static func withOutputDirectory<T>(_ body: (URL) async throws -> T) async throws -> T {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AVSyncHarnessTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        return try await body(dir)
+    }
+
+    static func run(_ scenario: Scenario, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        try await withOutputDirectory { outputDirectory in
+            let timeCap = scenario.replaySeconds + AppSettings.ringBufferHeadroomSeconds
+            let videoBuffer = VideoRingBuffer(timeCap: timeCap)
+            let systemBuffer = AudioRingBuffer(timeCap: timeCap, memoryCap: 500_000_000)
+            let micBuffer = AudioRingBuffer(timeCap: timeCap, memoryCap: 500_000_000)
+            systemBuffer.retainHistory(coveredBy: [videoBuffer])
+            micBuffer.retainHistory(coveredBy: [videoBuffer])
+
+            try await runBlocking {
+                let systemCapture = SystemAudioCapture()
+                systemCapture.setHandler { systemBuffer.append($0) }
+
+                let clock = SimulatedClock(hostTime(0))
+                let encoder = VideoEncoder(idleRefreshEnabled: false, clock: { clock.now })
+                encoder.outputHandler = { videoBuffer.append(encodedSample: $0) }
+                let droppedTimes = DroppedTimes()
+                encoder.simulatesDroppedFrame = { droppedTimes.contains($0) }
+                try encoder.start(width: 64, height: 64, fps: 30, codec: .h264, bitrate: 1_000_000)
+
+                let frameFactory = try FrameFactory()
+
+                // Drive video, the encoder's idle clock and both audio sources in
+                // time order, as capture would deliver them.
+                var frameIndex = 0
+                var nextFrame = 0.0
+                var nextTick = 0.0
+                var audioFrame: Int64 = 0
+                var pendingTrim = scenario.trim
+                while true {
+                    let nextAudio = Double(audioFrame) / sampleRate
+                    let t = min(nextFrame, nextTick, nextAudio)
+                    if t >= scenario.duration { break }
+                    clock.now = hostTime(t)
+
+                    if let trim = pendingTrim, t >= trim.at {
+                        videoBuffer.trimToDuration(maxSeconds: trim.toSeconds)
+                        systemBuffer.trimToDuration(maxSeconds: trim.toSeconds)
+                        micBuffer.trimToDuration(maxSeconds: trim.toSeconds)
+                        pendingTrim = nil
                     }
-                    let level = isMarker ? 255 : 40 + (frameIndex * 7) % 110
-                    encoder.encode(sampleBuffer: try Self.makeFrame(level: level, at: pts))
+
+                    if t == nextAudio {
+                        let systemOut = scenario.isSystemAudioOut(t)
+                        if !systemOut {
+                            let system = try makeAudio(startFrame: audioFrame, clicks: scenario.markers)
+                            systemCapture.process(sampleBuffer: system)
+                        }
+                        if scenario.microphone {
+                            micBuffer.append(try makeAudio(startFrame: audioFrame, clicks: scenario.markers, channels: scenario.micChannels))
+                        }
+                        audioFrame += Int64(chunkFrames)
+                    } else if t == nextFrame {
+                        if !scenario.isStill(t) {
+                            let isMarker = scenario.isMarker(t, within: frameInterval)
+                            let pts = hostTime(t)
+                            if !isMarker && scenario.dropsFrame(frameIndex) {
+                                droppedTimes.insert(pts)
+                            }
+                            let level = isMarker ? 255 : 40 + (frameIndex * 7) % 110
+                            encoder.encode(sampleBuffer: try frameFactory.makeFrame(level: level, at: pts))
+                        }
+                        frameIndex += 1
+                        nextFrame = Double(frameIndex) * frameInterval
+                    } else {
+                        encoder.refreshIfIdle(now: hostTime(t))
+                        nextTick += 0.1
+                    }
                 }
-                frameIndex += 1
-                nextFrame = Double(frameIndex) * Self.frameInterval
-            } else {
-                encoder.refreshIfIdle(now: Self.hostTime(t))
-                nextTick += 0.1
-            }
-        }
-        encoder.stop()
-
-        let saveTime = Self.hostTime(scenario.saveAt)
-        let saver = ClipSaver(
-            videoRingBuffer: videoBuffer,
-            systemAudioRingBuffer: systemBuffer,
-            micRingBuffer: scenario.microphone ? micBuffer : nil,
-            clock: { saveTime }
-        )
-        let url = try await saver.saveClip(
-            lastSeconds: scenario.replaySeconds,
-            outputDirectory: outputDirectory,
-            mergeAudioTracks: scenario.mergeAudioTracks
-        )
-        let savedReport = await saver.lastSyncReport
-        let report = try XCTUnwrap(savedReport, file: file, line: line)
-        XCTAssertEqual(report.anchoredToClock, scenario.expectedAnchoredToClock, "anchoredToClock", file: file, line: line)
-
-        let asset = AVURLAsset(url: url)
-        let length = try await asset.load(.duration).seconds
-        let lastFootage = min(scenario.saveAt, scenario.duration)
-        if scenario.checksLength {
-            let expectedLength = scenario.expectedLength ?? scenario.replaySeconds
-            XCTAssertEqual(length, expectedLength, accuracy: 0.1, "clip length", file: file, line: line)
-        }
-
-        // Clip time zero is this host time: the clip ends at the save, or at
-        // the last footage when capture had paused.
-        let clipStart = (scenario.expectedAnchoredToClock ? scenario.saveAt : lastFootage) - length
-
-        let expectedMarkers = scenario.markers
-            .map { $0 - clipStart }
-            .filter { $0 >= 0 && $0 < length - Self.clickSeconds }
-        let flashes = try await Self.whiteFrameTimes(of: asset)
-        XCTAssertEqual(flashes.count, expectedMarkers.count, "flashes \(flashes) expected \(expectedMarkers)", file: file, line: line)
-        for (expected, flash) in zip(expectedMarkers, flashes) {
-            XCTAssertEqual(flash, expected, accuracy: Self.frameInterval + 0.01, "flash position", file: file, line: line)
-        }
-
-        // Separate-track mode writes system audio, then mic; both carry clicks.
-        let audioTracks = try await asset.loadTracks(withMediaType: .audio)
-        let expectedTrackCount = scenario.microphone && !scenario.mergeAudioTracks ? 2 : 1
-        XCTAssertEqual(audioTracks.count, expectedTrackCount, "audio tracks", file: file, line: line)
-        for (trackIndex, track) in audioTracks.enumerated() {
-            let isSystemOnly = !scenario.mergeAudioTracks && trackIndex == 0 || !scenario.microphone
-            let analysis = try await Self.analyseAudio(of: asset, track: track)
-            XCTAssertEqual(analysis.clicks.count, expectedMarkers.count, "track \(trackIndex) clicks \(analysis.clicks) expected \(expectedMarkers)", file: file, line: line)
-            for (flash, click) in zip(flashes, analysis.clicks) {
-                XCTAssertEqual(click, flash, accuracy: Self.frameInterval + 0.02, "track \(trackIndex) click at \(click)s vs flash at \(flash)s", file: file, line: line)
+                encoder.stop()
             }
 
-            // Sound from the first moment to the last, apart from where this
-            // track's only source really was silent.
-            let silences = analysis.silences.filter { silence in
-                let mid = clipStart + (silence.lowerBound + silence.upperBound) / 2
-                let dropoutAudible = isSystemOnly && scenario.isSystemAudioOut(mid)
-                return !dropoutAudible && mid <= lastFootage
+            let saveTime = hostTime(scenario.saveAt)
+            let saver = ClipSaver(
+                videoRingBuffer: videoBuffer,
+                systemAudioRingBuffer: systemBuffer,
+                micRingBuffer: scenario.microphone ? micBuffer : nil,
+                clock: { saveTime }
+            )
+            let url = try await saver.saveClip(
+                lastSeconds: scenario.replaySeconds,
+                outputDirectory: outputDirectory,
+                mergeAudioTracks: scenario.mergeAudioTracks
+            )
+            let savedReport = await saver.lastSyncReport
+            let report = try #require(savedReport, sourceLocation: sourceLocation)
+            #expect(report.anchoredToClock == scenario.expectedAnchoredToClock, "anchoredToClock", sourceLocation: sourceLocation)
+
+            let asset = AVURLAsset(url: url)
+            let length = try await asset.load(.duration).seconds
+            let lastFootage = min(scenario.saveAt, scenario.duration)
+            if scenario.checksLength {
+                let expectedLength = scenario.expectedLength ?? scenario.replaySeconds
+                #expect(abs(length - expectedLength) <= 0.1, "clip length \(length) vs \(expectedLength)", sourceLocation: sourceLocation)
             }
-            XCTAssertTrue(silences.isEmpty, "track \(trackIndex) unexpected silence \(silences)", file: file, line: line)
+
+            // Clip time zero is this host time: the clip ends at the save, or at
+            // the last footage when capture had paused.
+            let clipStart = (scenario.expectedAnchoredToClock ? scenario.saveAt : lastFootage) - length
+
+            let expectedMarkers = scenario.markers
+                .map { $0 - clipStart }
+                .filter { $0 >= 0 && $0 < length - clickSeconds }
+            let flashes = try await whiteFrameTimes(of: asset)
+            #expect(flashes.count == expectedMarkers.count, "flashes \(flashes) expected \(expectedMarkers)", sourceLocation: sourceLocation)
+            for (expected, flash) in zip(expectedMarkers, flashes) {
+                #expect(abs(flash - expected) <= frameInterval + 0.01, "flash position \(flash) vs \(expected)", sourceLocation: sourceLocation)
+            }
+
+            // Separate-track mode writes system audio, then mic; both carry clicks.
+            let audioTracks = try await asset.loadTracks(withMediaType: .audio)
+            let expectedTrackCount = scenario.microphone && !scenario.mergeAudioTracks ? 2 : 1
+            #expect(audioTracks.count == expectedTrackCount, "audio tracks", sourceLocation: sourceLocation)
+            for (trackIndex, track) in audioTracks.enumerated() {
+                let isSystemOnly = !scenario.mergeAudioTracks && trackIndex == 0 || !scenario.microphone
+                let analysis = try await analyseAudio(of: asset, track: track)
+                #expect(analysis.clicks.count == expectedMarkers.count, "track \(trackIndex) clicks \(analysis.clicks) expected \(expectedMarkers)", sourceLocation: sourceLocation)
+                for (flash, click) in zip(flashes, analysis.clicks) {
+                    #expect(abs(click - flash) <= frameInterval + 0.02, "track \(trackIndex) click at \(click)s vs flash at \(flash)s", sourceLocation: sourceLocation)
+                }
+
+                // Sound from the first moment to the last, apart from where this
+                // track's only source really was silent.
+                let silences = analysis.silences.filter { silence in
+                    let mid = clipStart + (silence.lowerBound + silence.upperBound) / 2
+                    let dropoutAudible = isSystemOnly && scenario.isSystemAudioOut(mid)
+                    return !dropoutAudible && mid <= lastFootage
+                }
+                #expect(silences.isEmpty, "track \(trackIndex) unexpected silence \(silences)", sourceLocation: sourceLocation)
+            }
         }
     }
 
     // MARK: - Media
 
-    private static func hostTime(_ t: Double) -> CMTime {
+    static func hostTime(_ t: Double) -> CMTime {
         CMTime(value: Int64(((base + t) * 1_000_000).rounded()), timescale: 1_000_000)
     }
 
-    private static func makeFrame(level: Int, at pts: CMTime) throws -> CMSampleBuffer {
-        var pixelBuffer: CVPixelBuffer?
-        let attributes: [String: Any] = [kCVPixelBufferIOSurfacePropertiesKey as String: [:]]
-        guard CVPixelBufferCreate(kCFAllocatorDefault, 64, 64, kCVPixelFormatType_32BGRA, attributes as CFDictionary, &pixelBuffer) == kCVReturnSuccess,
-              let pixelBuffer else { throw HarnessError("pixel buffer") }
-        CVPixelBufferLockBaseAddress(pixelBuffer, [])
-        memset(CVPixelBufferGetBaseAddress(pixelBuffer), Int32(level), CVPixelBufferGetDataSize(pixelBuffer))
-        CVPixelBufferUnlockBaseAddress(pixelBuffer, [])
-        var format: CMVideoFormatDescription?
-        CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: pixelBuffer, formatDescriptionOut: &format)
-        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 30), presentationTimeStamp: pts, decodeTimeStamp: .invalid)
-        var sample: CMSampleBuffer?
-        guard let format,
-              CMSampleBufferCreateReadyWithImageBuffer(
+    final class FrameFactory {
+        private let pool: CVPixelBufferPool
+        private var cachedFormat: CMVideoFormatDescription?
+
+        init() throws {
+            let poolAttrs: [String: Any] = [
+                kCVPixelBufferPoolMinimumBufferCountKey as String: 8
+            ]
+            let pixelAttrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: 64,
+                kCVPixelBufferHeightKey as String: 64,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+            ]
+            var created: CVPixelBufferPool?
+            guard CVPixelBufferPoolCreate(kCFAllocatorDefault, poolAttrs as CFDictionary, pixelAttrs as CFDictionary, &created) == kCVReturnSuccess,
+                  let created else {
+                throw HarnessError("pixel buffer pool")
+            }
+            pool = created
+        }
+
+        func makeFrame(level: Int, at pts: CMTime) throws -> CMSampleBuffer {
+            var pixelBuffer: CVPixelBuffer?
+            guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pixelBuffer) == kCVReturnSuccess,
+                  let pixelBuffer else { throw HarnessError("pixel buffer") }
+            CVPixelBufferLockBaseAddress(pixelBuffer, [])
+            memset(CVPixelBufferGetBaseAddress(pixelBuffer), Int32(level), CVPixelBufferGetDataSize(pixelBuffer))
+            CVPixelBufferUnlockBaseAddress(pixelBuffer, [])
+
+            let format: CMVideoFormatDescription
+            if let existing = cachedFormat {
+                format = existing
+            } else {
+                var created: CMVideoFormatDescription?
+                CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: pixelBuffer, formatDescriptionOut: &created)
+                guard let created else { throw HarnessError("video format") }
+                cachedFormat = created
+                format = created
+            }
+
+            var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 30), presentationTimeStamp: pts, decodeTimeStamp: .invalid)
+            var sample: CMSampleBuffer?
+            guard CMSampleBufferCreateReadyWithImageBuffer(
                 allocator: kCFAllocatorDefault, imageBuffer: pixelBuffer, formatDescription: format,
                 sampleTiming: &timing, sampleBufferOut: &sample
-              ) == noErr, let sample else { throw HarnessError("video sample") }
-        return sample
+            ) == noErr, let sample else { throw HarnessError("video sample") }
+            return sample
+        }
     }
 
-    /// One chunk of stereo Float32 at 48 kHz: a quiet 440 Hz tone, with a loud
+    /// One chunk of PCM Float32 at 48 kHz: a quiet 440 Hz tone, with a loud
     /// 1 kHz click wherever a marker falls.
-    private static func makeAudio(startFrame: Int64, phase: Double, clicks: [Double], channels: Int = 2) throws -> CMSampleBuffer {
+    static func makeAudio(startFrame: Int64, clicks: [Double], channels: Int = 2) throws -> CMSampleBuffer {
+        let chunkStart = Double(startFrame) / sampleRate
+        let chunkEnd = Double(startFrame + Int64(chunkFrames)) / sampleRate
+        let overlapsClick = clicks.contains { chunkEnd > $0 && chunkStart < $0 + clickSeconds }
+
         var samples = [Float](repeating: 0, count: chunkFrames * channels)
-        for index in 0..<chunkFrames {
-            let t = Double(startFrame + Int64(index)) / sampleRate
-            let inClick = clicks.contains { t >= $0 && t < $0 + clickSeconds }
-            let value: Float = inClick
-                ? clickAmplitude * Float(sin(2 * Double.pi * 1_000 * t))
-                : baselineAmplitude * Float(sin(phase + 2 * Double.pi * 440 * Double(index) / sampleRate))
-            for channel in 0..<channels {
-                samples[index * channels + channel] = value
+        let baseStart = Int(startFrame % Int64(baselinePeriod))
+        let clickStart = Int(startFrame % Int64(clickPeriod))
+        let period = baselinePeriod
+        let cPeriod = clickPeriod
+
+        samples.withUnsafeMutableBufferPointer { dstBuf in
+            baselineTable.withUnsafeBufferPointer { baseTbl in
+                clickTable.withUnsafeBufferPointer { clickTbl in
+                    guard let dst = dstBuf.baseAddress,
+                          let basePtr = baseTbl.baseAddress,
+                          let clickPtr = clickTbl.baseAddress else { return }
+                    if !overlapsClick {
+                        var bIdx = baseStart
+                        if channels == 2 {
+                            for index in 0..<chunkFrames {
+                                let value = basePtr[bIdx]
+                                let out = index * 2
+                                dst[out] = value
+                                dst[out + 1] = value
+                                bIdx += 1
+                                if bIdx == period { bIdx = 0 }
+                            }
+                        } else {
+                            for index in 0..<chunkFrames {
+                                let value = basePtr[bIdx]
+                                let out = index * channels
+                                for ch in 0..<channels {
+                                    dst[out + ch] = value
+                                }
+                                bIdx += 1
+                                if bIdx == period { bIdx = 0 }
+                            }
+                        }
+                    } else {
+                        var bIdx = baseStart
+                        var cIdx = clickStart
+                        for index in 0..<chunkFrames {
+                            let t = Double(startFrame + Int64(index)) / sampleRate
+                            let inClick = clicks.contains { t >= $0 && t < $0 + clickSeconds }
+                            let value = inClick ? clickPtr[cIdx] : basePtr[bIdx]
+                            let out = index * channels
+                            for ch in 0..<channels {
+                                dst[out + ch] = value
+                            }
+                            bIdx += 1
+                            if bIdx == period { bIdx = 0 }
+                            cIdx += 1
+                            if cIdx == cPeriod { cIdx = 0 }
+                        }
+                    }
+                }
             }
         }
 
-        var asbd = AudioStreamBasicDescription(
-            mSampleRate: sampleRate, mFormatID: kAudioFormatLinearPCM,
-            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
-            mBytesPerPacket: UInt32(channels * 4), mFramesPerPacket: 1, mBytesPerFrame: UInt32(channels * 4),
-            mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 32, mReserved: 0
-        )
-        var format: CMAudioFormatDescription?
-        guard CMAudioFormatDescriptionCreate(
-            allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: 0, layout: nil,
-            magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &format
-        ) == noErr, let format else { throw HarnessError("audio format") }
+        let format = try audioFormatCache.format(channels: channels)
 
         let byteCount = samples.count * 4
         var block: CMBlockBuffer?
@@ -492,7 +612,7 @@ final class AVSyncHarnessTests: XCTestCase {
     }
 
     /// Clip times of the first frame of each run of white frames.
-    private static func whiteFrameTimes(of asset: AVURLAsset) async throws -> [Double] {
+    static func whiteFrameTimes(of asset: AVURLAsset) async throws -> [Double] {
         guard let track = try await asset.loadTracks(withMediaType: .video).first else {
             throw HarnessError("clip has no video")
         }
@@ -503,31 +623,35 @@ final class AVSyncHarnessTests: XCTestCase {
         reader.add(output)
         guard reader.startReading() else { throw HarnessError("video reader: \(String(describing: reader.error))") }
 
-        var times: [Double] = []
-        var previousWasWhite = false
-        while let sample = output.copyNextSampleBuffer() {
-            guard let image = CMSampleBufferGetImageBuffer(sample) else { continue }
-            CVPixelBufferLockBaseAddress(image, .readOnly)
-            let bytes = CVPixelBufferGetBaseAddress(image)!.assumingMemoryBound(to: UInt8.self)
-            let row = CVPixelBufferGetBytesPerRow(image)
-            let centre = bytes[(CVPixelBufferGetHeight(image) / 2) * row + (CVPixelBufferGetWidth(image) / 2) * 4 + 1]
-            CVPixelBufferUnlockBaseAddress(image, .readOnly)
-            let isWhite = centre > 220
-            if isWhite && !previousWasWhite {
-                times.append(CMSampleBufferGetPresentationTimeStamp(sample).seconds)
+        let readerBox = UncheckedBox((reader, output))
+        return try await runBlocking {
+            let (_, output) = readerBox.value
+            var times: [Double] = []
+            var previousWasWhite = false
+            while let sample = output.copyNextSampleBuffer() {
+                guard let image = CMSampleBufferGetImageBuffer(sample) else { continue }
+                CVPixelBufferLockBaseAddress(image, .readOnly)
+                let bytes = CVPixelBufferGetBaseAddress(image)!.assumingMemoryBound(to: UInt8.self)
+                let row = CVPixelBufferGetBytesPerRow(image)
+                let centre = bytes[(CVPixelBufferGetHeight(image) / 2) * row + (CVPixelBufferGetWidth(image) / 2) * 4 + 1]
+                CVPixelBufferUnlockBaseAddress(image, .readOnly)
+                let isWhite = centre > 220
+                if isWhite && !previousWasWhite {
+                    times.append(CMSampleBufferGetPresentationTimeStamp(sample).seconds)
+                }
+                previousWasWhite = isWhite
             }
-            previousWasWhite = isWhite
+            return times
         }
-        return times
     }
 
-    private struct AudioAnalysis {
+    struct AudioAnalysis {
         var clicks: [Double] = []
         var silences: [ClosedRange<Double>] = []
     }
 
     /// Click onsets, and every stretch of 0.2 s or more without sound.
-    private static func analyseAudio(of asset: AVURLAsset, track: AVAssetTrack) async throws -> AudioAnalysis {
+    static func analyseAudio(of asset: AVURLAsset, track: AVAssetTrack) async throws -> AudioAnalysis {
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             AVFormatIDKey: Int(kAudioFormatLinearPCM), AVLinearPCMBitDepthKey: 32,
@@ -537,40 +661,89 @@ final class AVSyncHarnessTests: XCTestCase {
         reader.add(output)
         guard reader.startReading() else { throw HarnessError("audio reader: \(String(describing: reader.error))") }
 
-        var analysis = AudioAnalysis()
-        var lastLoud = -1.0
-        var lastSound = 0.0
-        let window = Int(sampleRate * 0.01)
-        while let sample = output.copyNextSampleBuffer() {
-            guard let block = CMSampleBufferGetDataBuffer(sample) else { continue }
-            let start = CMSampleBufferGetPresentationTimeStamp(sample).seconds
-            let length = CMBlockBufferGetDataLength(block)
-            var floats = [Float](repeating: 0, count: length / 4)
-            _ = floats.withUnsafeMutableBytes {
-                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: $0.baseAddress!)
-            }
-            var index = 0
-            while index < floats.count {
-                let end = min(index + window, floats.count)
-                let peak = floats[index..<end].map(abs).max() ?? 0
-                let t = start + Double(index) / sampleRate
-                if peak > 0.4 {
-                    if t - lastLoud > 0.2 { analysis.clicks.append(t) }
-                    lastLoud = t
+        let readerBox = UncheckedBox((reader, output))
+        let (initialAnalysis, lastSound) = try await runBlocking {
+            let (_, output) = readerBox.value
+            var analysis = AudioAnalysis()
+            var lastLoud = -1.0
+            var lastSound = 0.0
+            let window = Int(sampleRate * 0.01)
+            let soundThreshold = baselineAmplitude / 3
+            var floats: [Float] = []
+
+            while let sample = output.copyNextSampleBuffer() {
+                guard let block = CMSampleBufferGetDataBuffer(sample) else { continue }
+                let start = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+                let length = CMBlockBufferGetDataLength(block)
+                let count = length / 4
+                if floats.count < count {
+                    floats = [Float](repeating: 0, count: count)
                 }
-                if peak > Self.baselineAmplitude / 3 {
-                    if t - lastSound >= 0.2 { analysis.silences.append(lastSound...t) }
-                    lastSound = t
+                _ = floats.withUnsafeMutableBytes {
+                    CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: $0.baseAddress!)
                 }
-                index = end
+                floats.withUnsafeBufferPointer { buf in
+                    guard let base = buf.baseAddress else { return }
+                    var index = 0
+                    while index < count {
+                        let end = min(index + window, count)
+                        var peak: Float = 0
+                        vDSP_maxmgv(base + index, 1, &peak, vDSP_Length(end - index))
+                        let t = start + Double(index) / sampleRate
+                        if peak > 0.4 {
+                            if t - lastLoud > 0.2 { analysis.clicks.append(t) }
+                            lastLoud = t
+                        }
+                        if peak > soundThreshold {
+                            if t - lastSound >= 0.2 { analysis.silences.append(lastSound...t) }
+                            lastSound = t
+                        }
+                        index = end
+                    }
+                }
             }
+            return (analysis, lastSound)
         }
+        var analysis = initialAnalysis
         let duration = try await asset.load(.duration).seconds
         if duration - lastSound >= 0.2 { analysis.silences.append(lastSound...duration) }
         return analysis
     }
 
-    private final class SimulatedClock: @unchecked Sendable {
+    private final class AudioFormatCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cache: [Int: CMAudioFormatDescription] = [:]
+
+        func format(channels: Int) throws -> CMAudioFormatDescription {
+            lock.lock()
+            if let existing = cache[channels] {
+                lock.unlock()
+                return existing
+            }
+            lock.unlock()
+
+            var asbd = AudioStreamBasicDescription(
+                mSampleRate: sampleRate, mFormatID: kAudioFormatLinearPCM,
+                mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+                mBytesPerPacket: UInt32(channels * 4), mFramesPerPacket: 1, mBytesPerFrame: UInt32(channels * 4),
+                mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 32, mReserved: 0
+            )
+            var created: CMAudioFormatDescription?
+            guard CMAudioFormatDescriptionCreate(
+                allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: 0, layout: nil,
+                magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &created
+            ) == noErr, let created else {
+                throw HarnessError("audio format")
+            }
+
+            lock.lock()
+            cache[channels] = created
+            lock.unlock()
+            return created
+        }
+    }
+
+    final class SimulatedClock: @unchecked Sendable {
         // @unchecked: only touched under `lock`.
         private let lock = NSLock()
         private var _now: CMTime
@@ -581,7 +754,7 @@ final class AVSyncHarnessTests: XCTestCase {
         }
     }
 
-    private final class EncodedFrames: @unchecked Sendable {
+    final class EncodedFrames: @unchecked Sendable {
         // @unchecked: only touched under `lock`.
         private let lock = NSLock()
         private var samples: [CMSampleBuffer] = []
@@ -589,9 +762,9 @@ final class AVSyncHarnessTests: XCTestCase {
         var all: [CMSampleBuffer] { lock.lock(); defer { lock.unlock() }; return samples }
     }
 
-    private typealias AudioSamples = EncodedFrames
+    typealias AudioSamples = EncodedFrames
 
-    private final class DroppedTimes: @unchecked Sendable {
+    final class DroppedTimes: @unchecked Sendable {
         // @unchecked: only touched under `lock`.
         private let lock = NSLock()
         private var times = Set<Int64>()
@@ -613,7 +786,12 @@ final class AVSyncHarnessTests: XCTestCase {
         }
     }
 
-    private struct HarnessError: Error, CustomStringConvertible {
+    private final class UncheckedBox<T>: @unchecked Sendable {
+        let value: T
+        init(_ value: T) { self.value = value }
+    }
+
+    struct HarnessError: Error, CustomStringConvertible {
         let description: String
         init(_ description: String) { self.description = description }
     }
