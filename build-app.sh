@@ -141,7 +141,7 @@ fi
 PATCHED_ACCESSOR=false
 for accessor in "$SCRATCH_DIR"/*-apple-macosx/"$BUILD_CONFIG"/*.build/DerivedSources/resource_bundle_accessor.swift; do
   if [ -f "$accessor" ] && grep -q 'Bundle\.main\.bundleURL\.appendingPathComponent("[^"/]*\.bundle")' "$accessor"; then
-    sed -i '' 's|Bundle.main.bundleURL.appendingPathComponent("\([^"/]*\)_\1.bundle")|Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/\1_\1.bundle")|g' "$accessor"
+    sed -i '' 's|Bundle\.main\.bundleURL\.appendingPathComponent("\([^"/]*\.bundle\)")|Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/\1")|g' "$accessor"
     PATCHED_ACCESSOR=true
   fi
 done
@@ -178,6 +178,18 @@ cp "$INFO_PLIST" "$APP_DIR/Contents/Info.plist"
 # identifier (com.replaymac.app) contains no "ReplayCap" and is untouched.
 if [ "$APP_NAME" != "ReplayCap" ]; then
   sed -i '' "s/ReplayCap/${APP_NAME}/g" "$APP_DIR/Contents/Info.plist"
+fi
+# Compile localized Info.plist permission prompts into Contents/Resources/*.lproj
+# and apply the same direct-build rebranding.
+if [ -f "$ROOT_DIR/Resources/InfoPlist.xcstrings" ]; then
+  xcrun xcstringstool compile "$ROOT_DIR/Resources/InfoPlist.xcstrings" --output-directory "$APP_DIR/Contents/Resources"
+  if [ "$APP_NAME" != "ReplayCap" ]; then
+    for infoplist_strings in "$APP_DIR/Contents/Resources"/*.lproj/InfoPlist.strings; do
+      if [ -f "$infoplist_strings" ]; then
+        sed -i '' "s/ReplayCap/${APP_NAME}/g" "$infoplist_strings"
+      fi
+    done
+  fi
 fi
 # Apple privacy manifest (required for App Store submissions since May 2024);
 # ships in Contents/Resources for both direct and --appstore builds, before codesign.
@@ -257,7 +269,32 @@ fi
 # Copy SPM resource bundles into Contents/Resources so they are sealed by codesign
 for bundle in "$BIN_DIR"/*.bundle; do
   if [ -d "$bundle" ]; then
-    cp -R "$bundle" "$APP_DIR/Contents/Resources/"
+    dest_bundle="$APP_DIR/Contents/Resources/$(basename "$bundle")"
+    cp -R "$bundle" "$dest_bundle"
+
+    # Native llbuild SwiftPM copies .xcstrings raw instead of compiling them.
+    # Compile any uncompiled catalogs in place so Bundle.module resolves
+    # translations identically on Xcode 26 (llbuild) and Xcode 27 / Xcode.
+    bundle_res_dir="$dest_bundle"
+    if [ -d "$dest_bundle/Contents/Resources" ]; then
+      bundle_res_dir="$dest_bundle/Contents/Resources"
+    fi
+    while IFS= read -r xcstrings_file; do
+      if [ -n "$xcstrings_file" ]; then
+        xcrun xcstringstool compile "$xcstrings_file" --output-directory "$bundle_res_dir"
+        rm -f "$xcstrings_file"
+      fi
+    done < <(find "$dest_bundle" -name '*.xcstrings' -type f)
+
+    # Mirror the localization bundle's .lproj directories into the main app
+    # bundle so macOS advertises every catalog language to the system.
+    if [ "$(basename "$dest_bundle")" = "${BIN_NAME}_Localization.bundle" ]; then
+      while IFS= read -r lproj_dir; do
+        if [ -n "$lproj_dir" ]; then
+          mkdir -p "$APP_DIR/Contents/Resources/$(basename "$lproj_dir")"
+        fi
+      done < <(find "$dest_bundle" -name '*.lproj' -type d)
+    fi
   fi
 done
 

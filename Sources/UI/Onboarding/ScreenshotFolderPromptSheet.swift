@@ -1,5 +1,6 @@
 import Branding
 import Defaults
+import Localization
 import Save
 import SwiftUI
 
@@ -18,17 +19,21 @@ struct ScreenshotFolderPromptSheet: View {
                     .font(.system(size: 32, weight: .medium))
                     .foregroundStyle(AppTheme.accent)
 
-                Text("Choose a Screenshots Folder")
+                Text("Choose a Screenshots Folder", bundle: .localization)
                     .font(.system(size: 20, weight: .bold, design: .rounded))
 
-                Text("\(AppBranding.name) can now take quick PNG screenshots of your current screen with a hotkey. Choose where you'd like screenshots saved — or say no if you don't need screenshots.")
+                Text("\(AppBranding.name) can now take quick PNG screenshots of your current screen with a hotkey. Choose where you'd like screenshots saved — or say no if you don't need screenshots.", bundle: .localization)
                     .font(.system(size: 13, design: .rounded))
                     .foregroundStyle(AppTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(screenshotDirectoryPath.isEmpty ? "No folder selected" : "Selected folder")
+                Text(
+                    screenshotDirectoryPath.isEmpty
+                        ? String(localized: "No folder selected", bundle: .localization)
+                        : String(localized: "Selected folder", bundle: .localization)
+                )
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
 
@@ -37,7 +42,7 @@ struct ScreenshotFolderPromptSheet: View {
                         .foregroundStyle(screenshotDirectoryPath.isEmpty ? AppTheme.textSecondary : AppTheme.accent)
                     Text(
                         screenshotDirectoryPath.isEmpty
-                            ? "None — screenshots won't be saved until you pick a folder"
+                            ? String(localized: "None — screenshots won't be saved until you pick a folder", bundle: .localization)
                             : UserHome.abbreviateForDisplay(screenshotDirectoryPath)
                     )
                     .font(.system(.callout, design: .monospaced))
@@ -51,12 +56,12 @@ struct ScreenshotFolderPromptSheet: View {
             .background(AppTheme.backgroundSecondary)
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadiusSmall, style: .continuous))
 
-            Text("You can change this or set a screenshot hotkey anytime in Settings.")
+            Text("You can change this or set a screenshot hotkey anytime in Settings.", bundle: .localization)
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
 
             HStack {
-                Button("No Thanks") {
+                Button(String(localized: "No Thanks", bundle: .localization)) {
                     Defaults[.didPromptForScreenshotDirectory] = true
                     dismiss()
                 }
@@ -64,7 +69,7 @@ struct ScreenshotFolderPromptSheet: View {
 
                 Spacer()
 
-                Button("Choose Folder…") {
+                Button(String(localized: "Choose Folder…", bundle: .localization)) {
                     if let path = ScreenshotDirectoryAccess.promptUserToChoose() {
                         screenshotDirectoryPath = path
                         Defaults[.didPromptForScreenshotDirectory] = true

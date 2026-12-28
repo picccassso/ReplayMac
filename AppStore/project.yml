@@ -32,6 +32,8 @@ targets:
         buildPhase: resources
       - path: ../Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
+      - path: ../Resources/InfoPlist.xcstrings
+        buildPhase: resources
     dependencies:
       - package: ReplayCapPackage
         product: ReplayCapKit

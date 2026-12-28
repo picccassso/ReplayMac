@@ -1,4 +1,5 @@
 import Branding
+import Localization
 import SwiftUI
 import UI
 
@@ -19,11 +20,11 @@ struct ReplayCapApp: App {
         .handlesExternalEvents(matching: [])
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Open Video…") { appDelegate.openExternalVideoPanel() }
+                Button(String(localized: "Open Video…", bundle: .localization)) { appDelegate.openExternalVideoPanel() }
                     .keyboardShortcut("o", modifiers: .command)
             }
             CommandGroup(replacing: .appSettings) {
-                Button("Settings…") { appDelegate.openSettingsWindow() }
+                Button(String(localized: "Settings…", bundle: .localization)) { appDelegate.openSettingsWindow() }
                     .keyboardShortcut(",", modifiers: .command)
             }
         }

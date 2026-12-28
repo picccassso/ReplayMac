@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ReplayCap",
+    defaultLocalization: "en",
     platforms: [.macOS(.v15)],
     products: [
         .executable(name: "ReplayCap", targets: ["ReplayCap"]),
@@ -11,7 +12,7 @@ let package = Package(
         // Sources/App itself and links these modules.
         .library(
             name: "ReplayCapKit",
-            targets: ["Branding", "Capture", "Encode", "RingBuffer", "Save", "Audio", "UI", "Hotkeys", "Feedback", "CompanionServer"]
+            targets: ["Branding", "Localization", "Capture", "Encode", "RingBuffer", "Save", "Audio", "UI", "Hotkeys", "Feedback", "CompanionServer"]
         )
     ],
     dependencies: [
@@ -23,7 +24,7 @@ let package = Package(
         .executableTarget(
             name: "ReplayCap",
             dependencies: [
-                "Branding", "Capture", "Encode", "RingBuffer", "Save", "Audio", "UI", "Hotkeys", "Feedback", "CompanionServer",
+                "Branding", "Localization", "Capture", "Encode", "RingBuffer", "Save", "Audio", "UI", "Hotkeys", "Feedback", "CompanionServer",
                 .product(name: "Defaults", package: "Defaults")
             ],
             path: "Sources/App",
@@ -34,8 +35,13 @@ let package = Package(
             path: "Sources/Branding"
         ),
         .target(
+            name: "Localization",
+            path: "Sources/Localization",
+            resources: [.process("Resources")]
+        ),
+        .target(
             name: "Capture",
-            dependencies: ["Branding"],
+            dependencies: ["Branding", "Localization"],
             path: "Sources/Capture",
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
@@ -66,6 +72,7 @@ let package = Package(
             name: "Save",
             dependencies: [
                 "Branding",
+                "Localization",
                 "RingBuffer",
                 .product(name: "DequeModule", package: "swift-collections")
             ],
@@ -92,6 +99,7 @@ let package = Package(
             name: "UI",
             dependencies: [
                 "Branding",
+                "Localization",
                 "Audio",
                 "Capture",
                 "Save",
@@ -107,12 +115,15 @@ let package = Package(
         ),
         .target(
             name: "Hotkeys",
-            dependencies: [.product(name: "KeyboardShortcuts", package: "KeyboardShortcuts")],
+            dependencies: [
+                "Localization",
+                .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts")
+            ],
             path: "Sources/Hotkeys"
         ),
         .target(
             name: "Feedback",
-            dependencies: ["Branding"],
+            dependencies: ["Branding", "Localization"],
             path: "Sources/Feedback",
             linkerSettings: [
                 .linkedFramework("AudioToolbox"),
@@ -128,6 +139,7 @@ let package = Package(
             name: "CompanionServer",
             dependencies: [
                 "Branding",
+                "Localization",
                 .product(name: "Defaults", package: "Defaults")
             ],
             path: "Sources/CompanionServer",
@@ -145,6 +157,7 @@ let package = Package(
         .testTarget(name: "CaptureTests", dependencies: ["Capture"], path: "Tests/CaptureTests"),
         .testTarget(name: "AudioTests", dependencies: ["Audio", "ObjCExceptionCatcher"], path: "Tests/AudioTests"),
         .testTarget(name: "UITests", dependencies: ["UI"], path: "Tests/UITests"),
+        .testTarget(name: "LocalizationTests", dependencies: ["Localization"], path: "Tests/LocalizationTests"),
         .testTarget(name: "CompanionServerTests", dependencies: ["CompanionServer"], path: "Tests/CompanionServerTests")
     ]
 )

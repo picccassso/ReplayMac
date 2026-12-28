@@ -1,0 +1,116 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ can now take quick PNG screenshots of your current screen with a hotkey. Choose where you'd like screenshots saved — or say no if you don't need screenshots." : {
+      "comment" : "Body text in the one-time screenshots folder prompt. %@ is the app name (ReplayMac or ReplayCap).",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 现已支持使用快捷键快速截取当前屏幕并保存为 PNG。请选择截屏的保存位置；如果不需要截屏功能，也可以选择跳过。"
+          }
+        }
+      }
+    },
+    "Choose a Screenshots Folder" : {
+      "comment" : "Heading for the one-time screenshots folder prompt sheet.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择截屏文件夹"
+          }
+        }
+      }
+    },
+    "Choose Folder…" : {
+      "comment" : "Primary button label to open the folder picker.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择文件夹…"
+          }
+        }
+      }
+    },
+    "No folder selected" : {
+      "comment" : "Caption shown when no screenshots folder has been chosen.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未选择文件夹"
+          }
+        }
+      }
+    },
+    "No Thanks" : {
+      "comment" : "Cancel button label declining the screenshots folder prompt.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用了"
+          }
+        }
+      }
+    },
+    "None — screenshots won't be saved until you pick a folder" : {
+      "comment" : "Placeholder text shown in the folder box when no screenshots folder is set.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无 — 选择文件夹后才会保存截屏"
+          }
+        }
+      }
+    },
+    "Open Video…" : {
+      "comment" : "File menu command to open an external video in the clip editor.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开视频…"
+          }
+        }
+      }
+    },
+    "Selected folder" : {
+      "comment" : "Caption shown above the chosen screenshots folder path.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选文件夹"
+          }
+        }
+      }
+    },
+    "Settings…" : {
+      "comment" : "Application menu command to open the Settings window.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置…"
+          }
+        }
+      }
+    },
+    "You can change this or set a screenshot hotkey anytime in Settings." : {
+      "comment" : "Footnote in the one-time screenshots folder prompt.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你可以随时在“设置”中更改保存位置或设置截屏快捷键。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
