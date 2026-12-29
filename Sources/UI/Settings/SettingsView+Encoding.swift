@@ -1,5 +1,6 @@
 import SwiftUI
 import Defaults
+import Localization
 
 extension SettingsView {
     var bitrateValueLabel: String {
@@ -9,13 +10,13 @@ extension SettingsView {
     var bitrateScopeLabel: String? {
         if captureModeRawValue == CaptureMode.dualSideBySide.rawValue,
            dualCaptureSaveModeRawValue == DualCaptureSaveMode.separateFiles.rawValue {
-            return "Applies per display file"
+            return String(localized: "Applies per display file", bundle: .localization)
         }
         return nil
     }
 
     var recommendedBitrateLabel: String {
-        "Recommended: \(Int(recommendedBitrateMbps())) Mbps"
+        String(localized: "Recommended: \(Int(recommendedBitrateMbps())) Mbps", bundle: .localization)
     }
 
     var isAtRecommendedBitrate: Bool {
@@ -151,7 +152,7 @@ extension SettingsView {
 
     var effectiveVideoDimensionsLabel: String {
         let dimensions = effectiveVideoDimensions(resolutionRawValue: captureResolutionRawValue)
-        return "Output: \(dimensions.width) × \(dimensions.height)"
+        return String(localized: "Output: \(dimensions.width) × \(dimensions.height)", bundle: .localization)
     }
 
     var dualResolutionDetailLabel: String? {
@@ -173,10 +174,10 @@ extension SettingsView {
         )
 
         if dualCaptureSaveModeRawValue == DualCaptureSaveMode.separateFiles.rawValue {
-            return "Separate files: Display 1 \(dimensions1.width) × \(dimensions1.height), Display 2 \(dimensions2.width) × \(dimensions2.height)."
+            return String(localized: "Separate files: Display 1 \(dimensions1.width) × \(dimensions1.height), Display 2 \(dimensions2.width) × \(dimensions2.height).", bundle: .localization)
         }
 
-        return "Side-by-side combines Display 1 \(dimensions1.width) × \(dimensions1.height) + Display 2 \(dimensions2.width) × \(dimensions2.height)."
+        return String(localized: "Side-by-side combines Display 1 \(dimensions1.width) × \(dimensions1.height) + Display 2 \(dimensions2.width) × \(dimensions2.height).", bundle: .localization)
     }
 
     var customResolutionAspectLabel: String? {
@@ -196,27 +197,27 @@ extension SettingsView {
         }
 
         let matchedHeight = Int((Double(customCaptureWidth) / displayAspect).rounded())
-        return "Tip: this does not match the display aspect. \(customCaptureWidth) × \(matchedHeight) would preserve the selected display shape."
+        return String(localized: "Tip: this does not match the display aspect. \(customCaptureWidth) × \(matchedHeight) would preserve the selected display shape.", bundle: .localization)
     }
 
     var resolutionHelpLabel: String {
         switch CaptureResolution(rawValue: captureResolutionRawValue) {
         case .native:
-            return "Current uses the logical size macOS reports for the display."
+            return String(localized: "Current uses the logical size macOS reports for the display.", bundle: .localization)
         case .retina:
             if captureModeRawValue == CaptureMode.dualSideBySide.rawValue {
-                return "Retina applies per display. HiDPI displays use backing pixels; non-Retina displays stay at their current size."
+                return String(localized: "Retina applies per display. HiDPI displays use backing pixels; non-Retina displays stay at their current size.", bundle: .localization)
             }
-            return "Retina keeps your Mac UI size the same but records up to the display's backing pixel size when available."
+            return String(localized: "Retina keeps your Mac UI size the same but records up to the display's backing pixel size when available.", bundle: .localization)
         case .half:
-            return "Half records at half of the current logical display size."
+            return String(localized: "Half records at half of the current logical display size.", bundle: .localization)
         case .custom:
             if captureModeRawValue == CaptureMode.dualSideBySide.rawValue {
-                return "Custom forces each display stream to the exact width and height you choose, rescaling each capture if needed."
+                return String(localized: "Custom forces each display stream to the exact width and height you choose, rescaling each capture if needed.", bundle: .localization)
             }
-            return "Custom forces the saved video to the exact width and height you choose, rescaling the capture if needed."
+            return String(localized: "Custom forces the saved video to the exact width and height you choose, rescaling the capture if needed.", bundle: .localization)
         case .none:
-            return "Output size is based on the selected display and resolution mode."
+            return String(localized: "Output size is based on the selected display and resolution mode.", bundle: .localization)
         }
     }
 

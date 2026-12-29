@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Defaults
+import Localization
 import os
 
 public extension Defaults.Keys {
@@ -66,7 +67,7 @@ public enum OutputDirectoryAccess {
     /// or `nil` if the user cancelled. Shared by Settings and onboarding.
     public static func promptUserToChoose() -> String? {
         let panel = NSOpenPanel()
-        panel.title = "Choose Clip Output Folder"
+        panel.title = String(localized: "Choose Clip Output Folder", bundle: .localization)
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false

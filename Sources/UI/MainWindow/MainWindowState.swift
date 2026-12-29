@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Defaults
+import Localization
 import Save
 import SwiftUI
 
@@ -13,16 +14,16 @@ public enum MainWindowPage: String, CaseIterable, Identifiable {
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .home: "Home"
-        case .library: "Clip Library"
-        case .general: "General"
-        case .appearance: "Appearance"
-        case .video: "Video"
-        case .audio: "Audio"
-        case .profiles: "Profiles"
-        case .hotkeys: "Hotkeys"
-        case .companion: "Companion"
-        case .advanced: "Advanced"
+        case .home: String(localized: "Home", bundle: .localization)
+        case .library: String(localized: "Clip Library", bundle: .localization)
+        case .general: String(localized: "General", bundle: .localization)
+        case .appearance: String(localized: "Appearance", bundle: .localization)
+        case .video: String(localized: "Video", bundle: .localization)
+        case .audio: String(localized: "Audio", bundle: .localization)
+        case .profiles: String(localized: "Profiles", bundle: .localization)
+        case .hotkeys: String(localized: "Hotkeys", bundle: .localization)
+        case .companion: String(localized: "Companion", bundle: .localization)
+        case .advanced: String(localized: "Advanced", bundle: .localization)
         }
     }
     var icon: String {
@@ -48,8 +49,8 @@ public enum MainWindowLaunchBehavior: String, CaseIterable, Identifiable {
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .mainWindow: "Open Main Window"
-        case .hidden: "Hidden (Menu Bar Only)"
+        case .mainWindow: String(localized: "Open Main Window", bundle: .localization)
+        case .hidden: String(localized: "Hidden (Menu Bar Only)", bundle: .localization)
         }
     }
     /// False when the app should launch quietly in the menu bar without opening the main window.
@@ -66,10 +67,10 @@ public enum MainWindowStartPage: String, CaseIterable, Identifiable {
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .home: "Home"
-        case .library: "Clip Library"
-        case .settings: "Settings"
-        case .lastViewed: "Last Viewed Page"
+        case .home: String(localized: "Home", bundle: .localization)
+        case .library: String(localized: "Clip Library", bundle: .localization)
+        case .settings: String(localized: "Settings", bundle: .localization)
+        case .lastViewed: String(localized: "Last Viewed Page", bundle: .localization)
         }
     }
     /// Nil restores whichever page was open last.
@@ -319,13 +320,13 @@ public final class MainWindowState: ObservableObject {
         public var errorDescription: String? {
             switch self {
             case .notFound:
-                return "That clip is no longer in the recent clips list."
+                return String(localized: "That clip is no longer in the recent clips list.", bundle: .localization)
             case .protected:
-                return "Close the clip editor or wait for the active export to finish before modifying this clip."
+                return String(localized: "Close the clip editor or wait for the active export to finish before modifying this clip.", bundle: .localization)
             case .fileMissing:
-                return "The clip file could not be found on disk."
+                return String(localized: "The clip file could not be found on disk.", bundle: .localization)
             case .invalidName:
-                return "Enter a valid clip name."
+                return String(localized: "Enter a valid clip name.", bundle: .localization)
             case .operationFailed(let reason):
                 return reason
             }

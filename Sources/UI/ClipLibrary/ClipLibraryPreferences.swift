@@ -1,5 +1,6 @@
 import Foundation
 import Defaults
+import Localization
 
 enum ClipLibraryLayout: String, CaseIterable, Identifiable, Codable, Sendable, Defaults.Serializable {
     case list
@@ -9,8 +10,8 @@ enum ClipLibraryLayout: String, CaseIterable, Identifiable, Codable, Sendable, D
 
     var title: String {
         switch self {
-        case .list: return "List"
-        case .grid: return "Grid"
+        case .list: return String(localized: "List", bundle: .localization)
+        case .grid: return String(localized: "Grid", bundle: .localization)
         }
     }
 
@@ -32,10 +33,10 @@ enum ClipGroupMode: String, CaseIterable, Identifiable, Codable, Sendable, Defau
 
     var title: String {
         switch self {
-        case .none: return "None"
-        case .date: return "Date"
-        case .favorites: return "Favorites"
-        case .tag: return "Tag"
+        case .none: return String(localized: "None", bundle: .localization)
+        case .date: return String(localized: "Date", bundle: .localization)
+        case .favorites: return String(localized: "Favorites", bundle: .localization)
+        case .tag: return String(localized: "Tag", bundle: .localization)
         }
     }
 
@@ -59,10 +60,10 @@ enum ClipSortMode: String, CaseIterable, Identifiable, Codable, Sendable, Defaul
 
     var title: String {
         switch self {
-        case .date: return "Date"
-        case .name: return "Name"
-        case .duration: return "Duration"
-        case .size: return "Size"
+        case .date: return String(localized: "Date", bundle: .localization)
+        case .name: return String(localized: "Name", bundle: .localization)
+        case .duration: return String(localized: "Duration", bundle: .localization)
+        case .size: return String(localized: "Size", bundle: .localization)
         }
     }
 
@@ -75,14 +76,14 @@ enum ClipSortMode: String, CaseIterable, Identifiable, Codable, Sendable, Defaul
 
     func directionLabel(for direction: ClipSortDirection) -> String {
         switch (self, direction) {
-        case (.date, .descending): return "Newest First"
-        case (.date, .ascending): return "Oldest First"
-        case (.name, .ascending): return "A to Z"
-        case (.name, .descending): return "Z to A"
-        case (.duration, .descending): return "Longest First"
-        case (.duration, .ascending): return "Shortest First"
-        case (.size, .descending): return "Largest First"
-        case (.size, .ascending): return "Smallest First"
+        case (.date, .descending): return String(localized: "Newest First", bundle: .localization)
+        case (.date, .ascending): return String(localized: "Oldest First", bundle: .localization)
+        case (.name, .ascending): return String(localized: "A to Z", bundle: .localization)
+        case (.name, .descending): return String(localized: "Z to A", bundle: .localization)
+        case (.duration, .descending): return String(localized: "Longest First", bundle: .localization)
+        case (.duration, .ascending): return String(localized: "Shortest First", bundle: .localization)
+        case (.size, .descending): return String(localized: "Largest First", bundle: .localization)
+        case (.size, .ascending): return String(localized: "Smallest First", bundle: .localization)
         }
     }
 }
@@ -109,11 +110,11 @@ enum ClipDateFilter: String, CaseIterable, Identifiable, Codable, Sendable, Defa
 
     var title: String {
         switch self {
-        case .all: return "Any Date"
-        case .today: return "Today"
-        case .last7Days: return "Last 7 Days"
-        case .last30Days: return "Last 30 Days"
-        case .thisMonth: return "This Month"
+        case .all: return String(localized: "Any Date", bundle: .localization)
+        case .today: return String(localized: "Today", bundle: .localization)
+        case .last7Days: return String(localized: "Last 7 Days", bundle: .localization)
+        case .last30Days: return String(localized: "Last 30 Days", bundle: .localization)
+        case .thisMonth: return String(localized: "This Month", bundle: .localization)
         }
     }
 }
@@ -127,9 +128,9 @@ enum ClipDateFormatStyle: String, CaseIterable, Identifiable, Codable, Sendable,
 
     var title: String {
         switch self {
-        case .medium: return "Date & Time"
-        case .relative: return "Relative"
-        case .iso: return "Numeric (YYYY-MM-DD)"
+        case .medium: return String(localized: "Date & Time", bundle: .localization)
+        case .relative: return String(localized: "Relative", bundle: .localization)
+        case .iso: return String(localized: "Numeric (YYYY-MM-DD)", bundle: .localization)
         }
     }
 }
@@ -143,9 +144,9 @@ enum ClipTableDensity: String, CaseIterable, Identifiable, Codable, Sendable, De
 
     var title: String {
         switch self {
-        case .compact: return "Compact"
-        case .comfortable: return "Comfortable"
-        case .spacious: return "Spacious"
+        case .compact: return String(localized: "Compact", bundle: .localization)
+        case .comfortable: return String(localized: "Comfortable", bundle: .localization)
+        case .spacious: return String(localized: "Spacious", bundle: .localization)
         }
     }
 
@@ -195,13 +196,13 @@ enum ClipTableColumn: String, CaseIterable, Identifiable, Codable, Sendable, Def
 
     var title: String {
         switch self {
-        case .favorite: return "Favorite Star"
-        case .tags: return "Tags"
-        case .duration: return "Duration"
-        case .size: return "Size"
-        case .resolution: return "Resolution"
-        case .created: return "Created"
-        case .notes: return "Notes"
+        case .favorite: return String(localized: "Favorite Star", bundle: .localization)
+        case .tags: return String(localized: "Tags", bundle: .localization)
+        case .duration: return String(localized: "Duration", bundle: .localization)
+        case .size: return String(localized: "Size", bundle: .localization)
+        case .resolution: return String(localized: "Resolution", bundle: .localization)
+        case .created: return String(localized: "Created", bundle: .localization)
+        case .notes: return String(localized: "Notes", bundle: .localization)
         }
     }
 
@@ -220,10 +221,10 @@ enum ClipGridSubtitleField: String, CaseIterable, Identifiable, Codable, Sendabl
 
     var title: String {
         switch self {
-        case .date: return "Date"
-        case .size: return "File Size"
-        case .duration: return "Duration"
-        case .resolution: return "Resolution"
+        case .date: return String(localized: "Date", bundle: .localization)
+        case .size: return String(localized: "File Size", bundle: .localization)
+        case .duration: return String(localized: "Duration", bundle: .localization)
+        case .resolution: return String(localized: "Resolution", bundle: .localization)
         }
     }
 

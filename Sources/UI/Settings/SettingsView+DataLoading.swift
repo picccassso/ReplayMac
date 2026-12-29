@@ -3,6 +3,7 @@ import AppKit
 import Capture
 import CoreGraphics
 import Defaults
+import Localization
 @preconcurrency import ScreenCaptureKit
 
 extension SettingsView {
@@ -182,7 +183,7 @@ extension SettingsView {
         return Array(Set(selections)).sorted().map { id in
             DisplayOption(
                 id: id,
-                name: "Previously selected display (not connected)",
+                name: String(localized: "Previously selected display (not connected)", bundle: .localization),
                 width: 1920,
                 height: 1080,
                 pointPixelScale: 1,
@@ -199,8 +200,11 @@ extension SettingsView {
                 .uint32Value == displayID
         }?.localizedName
 
-        let label = localizedName ?? (CGDisplayIsBuiltin(displayID) != 0 ? "Built-in Display" : "Display \(displayID)")
-        return "\(label) (\(width)x\(height) logical)"
+        let displayNumber = Int(displayID)
+        let label = localizedName ?? (CGDisplayIsBuiltin(displayID) != 0
+            ? String(localized: "Built-in Display", bundle: .localization)
+            : String(localized: "Display \(displayNumber)", bundle: .localization))
+        return String(localized: "\(label) (\(width)x\(height) logical)", bundle: .localization)
     }
 
     func loadAudioApplications() async {

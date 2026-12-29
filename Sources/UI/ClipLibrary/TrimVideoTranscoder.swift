@@ -2,6 +2,7 @@ import Foundation
 @preconcurrency import AVFoundation
 @preconcurrency import CoreMedia
 import CoreVideo
+import Localization
 import VideoToolbox
 
 enum TrimVideoTranscodeError: LocalizedError {
@@ -16,19 +17,23 @@ enum TrimVideoTranscodeError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noVideoTrack:
-            return "The clip does not contain a video track to export."
+            return String(localized: "The clip does not contain a video track to export.", bundle: .localization)
         case .cannotAddReaderOutput(let label):
-            return "Unable to read the \(label) track for export."
+            return String(localized: "Unable to read the \(label) track for export.", bundle: .localization)
         case .cannotAddWriterInput(let label):
-            return "Unable to configure the \(label) track for HEVC export."
+            return String(localized: "Unable to configure the \(label) track for HEVC export.", bundle: .localization)
         case .cannotStartReading(let error):
-            return "Unable to read the clip: \(error?.localizedDescription ?? "unknown error")"
+            let detail = error?.localizedDescription ?? String(localized: "unknown error", bundle: .localization)
+            return String(localized: "Unable to read the clip: \(detail)", bundle: .localization)
         case .cannotStartWriting(let error):
-            return "Unable to start the HEVC export: \(error?.localizedDescription ?? "unknown error")"
+            let detail = error?.localizedDescription ?? String(localized: "unknown error", bundle: .localization)
+            return String(localized: "Unable to start the HEVC export: \(detail)", bundle: .localization)
         case .appendFailed(let label, let error):
-            return "Failed while exporting the \(label) track: \(error?.localizedDescription ?? "unknown error")"
+            let detail = error?.localizedDescription ?? String(localized: "unknown error", bundle: .localization)
+            return String(localized: "Failed while exporting the \(label) track: \(detail)", bundle: .localization)
         case .writeFailed(let error):
-            return "Failed to finish the HEVC export: \(error?.localizedDescription ?? "unknown error")"
+            let detail = error?.localizedDescription ?? String(localized: "unknown error", bundle: .localization)
+            return String(localized: "Failed to finish the HEVC export: \(detail)", bundle: .localization)
         }
     }
 }
@@ -141,8 +146,9 @@ final class TrimVideoTranscoder: @unchecked Sendable {
             trackOutput.alwaysCopiesSampleData = false
             videoOutput = trackOutput
         }
+        let videoTrackLabel = String(localized: "video", bundle: .localization)
         guard reader.canAdd(videoOutput) else {
-            throw TrimVideoTranscodeError.cannotAddReaderOutput("video")
+            throw TrimVideoTranscodeError.cannotAddReaderOutput(videoTrackLabel)
         }
         reader.add(videoOutput)
 
@@ -191,33 +197,34 @@ final class TrimVideoTranscoder: @unchecked Sendable {
             )
             videoSettings[AVVideoCompressionPropertiesKey] = compressionProperties
             guard writer.canApply(outputSettings: videoSettings, forMediaType: .video) else {
-                throw TrimVideoTranscodeError.cannotAddWriterInput("video")
+                throw TrimVideoTranscodeError.cannotAddWriterInput(videoTrackLabel)
             }
         }
         let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
         videoInput.expectsMediaDataInRealTime = false
         guard writer.canAdd(videoInput) else {
-            throw TrimVideoTranscodeError.cannotAddWriterInput("video")
+            throw TrimVideoTranscodeError.cannotAddWriterInput(videoTrackLabel)
         }
         writer.add(videoInput)
 
-        var pipes = [TrackPipe(label: "video", isVideo: true, output: videoOutput, input: videoInput)]
+        var pipes = [TrackPipe(queueLabel: "video", displayLabel: videoTrackLabel, isVideo: true, output: videoOutput, input: videoInput)]
         for (index, track) in audioTracks.enumerated() {
-            let label = "audio \(index + 1)"
+            let queueLabel = "audio \(index + 1)"
+            let displayLabel = String(localized: "audio \(index + 1)", bundle: .localization)
             let (output, input) = await Self.makeAudioPipe(
                 for: track,
                 reader: reader,
                 writer: writer
             )
             guard reader.canAdd(output) else {
-                throw TrimVideoTranscodeError.cannotAddReaderOutput(label)
+                throw TrimVideoTranscodeError.cannotAddReaderOutput(displayLabel)
             }
             reader.add(output)
             guard writer.canAdd(input) else {
-                throw TrimVideoTranscodeError.cannotAddWriterInput(label)
+                throw TrimVideoTranscodeError.cannotAddWriterInput(displayLabel)
             }
             writer.add(input)
-            pipes.append(TrackPipe(label: label, isVideo: false, output: output, input: input))
+            pipes.append(TrackPipe(queueLabel: queueLabel, displayLabel: displayLabel, isVideo: false, output: output, input: input))
         }
 
         try checkCancellation()
@@ -391,7 +398,7 @@ final class TrimVideoTranscoder: @unchecked Sendable {
             throw CancellationError()
         }
         let queue = DispatchQueue(
-            label: "com.replaycap.transcode.\(pipe.label)",
+            label: "com.replaycap.transcode.\(pipe.queueLabel)",
             qos: .userInitiated
         )
         try await withTaskCancellationHandler {
@@ -449,7 +456,7 @@ final class TrimVideoTranscoder: @unchecked Sendable {
                             } else {
                                 pumpState.finish(
                                     returning: .failure(
-                                        TrimVideoTranscodeError.appendFailed(pipe.label, writer.writer.error)
+                                        TrimVideoTranscodeError.appendFailed(pipe.displayLabel, writer.writer.error)
                                     )
                                 )
                             }
@@ -516,13 +523,15 @@ final class TrimVideoTranscoder: @unchecked Sendable {
 
     private final class TrackPipe: @unchecked Sendable {
         // @unchecked: immutable, and each pipe is drained by one serial queue.
-        let label: String
+        let queueLabel: String
+        let displayLabel: String
         let isVideo: Bool
         let output: AVAssetReaderOutput
         let input: AVAssetWriterInput
 
-        init(label: String, isVideo: Bool, output: AVAssetReaderOutput, input: AVAssetWriterInput) {
-            self.label = label
+        init(queueLabel: String, displayLabel: String, isVideo: Bool, output: AVAssetReaderOutput, input: AVAssetWriterInput) {
+            self.queueLabel = queueLabel
+            self.displayLabel = displayLabel
             self.isVideo = isVideo
             self.output = output
             self.input = input

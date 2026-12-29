@@ -1,4 +1,5 @@
 import Foundation
+import Localization
 
 public enum SettingsTab: String, CaseIterable, Hashable {
     case general
@@ -21,11 +22,11 @@ enum SystemAudioMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .off:
-            return "Off"
+            return String(localized: "Off", bundle: .localization)
         case .allApps:
-            return "All apps"
+            return String(localized: "All apps", bundle: .localization)
         case .selectedApp:
-            return "Selected app only"
+            return String(localized: "Selected app only", bundle: .localization)
         }
     }
 }
@@ -140,20 +141,24 @@ public struct CaptureProfile: Identifiable, Codable, Equatable, Sendable {
         let fpsLabel = "\(frameRate) fps"
         let audioLabel: String
         if !captureSystemAudio {
-            audioLabel = "No system audio"
+            audioLabel = String(localized: "No system audio", bundle: .localization)
         } else if perAppAudioEnabled {
-            audioLabel = "Selected app audio"
+            audioLabel = String(localized: "Selected app audio", bundle: .localization)
         } else if let muted = mutedAudioAppBundleIDs, !muted.isEmpty {
-            audioLabel = "All app audio (\(muted.count) muted)"
+            audioLabel = String(localized: "All app audio (\(muted.count) muted)", bundle: .localization)
         } else {
-            audioLabel = "All app audio"
+            audioLabel = String(localized: "All app audio", bundle: .localization)
         }
-        let micLabel = captureMicrophone ? "Mic on" : "Mic off"
-        let mergeLabel = (mergeAudioTracks ?? true) ? "Merged audio" : "Separate audio"
+        let micLabel = captureMicrophone
+            ? String(localized: "Mic on", bundle: .localization)
+            : String(localized: "Mic off", bundle: .localization)
+        let mergeLabel = (mergeAudioTracks ?? true)
+            ? String(localized: "Merged audio", bundle: .localization)
+            : String(localized: "Separate audio", bundle: .localization)
         var parts = [fpsLabel, "\(Int(bitrateMbps)) Mbps", audioLabel, micLabel, mergeLabel]
         if let themeSnapshot {
             let atmosphere = (ThemeAtmosphere(rawValue: themeSnapshot.atmosphereRawValue) ?? .native).title
-            parts.append("\(atmosphere) theme")
+            parts.append(String(localized: "\(atmosphere) theme", bundle: .localization))
         }
         return parts.joined(separator: " · ")
     }

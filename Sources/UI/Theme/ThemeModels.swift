@@ -1,6 +1,7 @@
 import AppKit
 import Defaults
 import Foundation
+import Localization
 import SwiftUI
 
 public enum ThemeColorScheme: String, CaseIterable, Identifiable, Codable, Sendable, Defaults.Serializable {
@@ -12,9 +13,9 @@ public enum ThemeColorScheme: String, CaseIterable, Identifiable, Codable, Senda
 
     public var title: String {
         switch self {
-        case .system: "System"
-        case .dark: "Dark"
-        case .light: "Light"
+        case .system: String(localized: "System", bundle: .localization)
+        case .dark: String(localized: "Dark", bundle: .localization)
+        case .light: String(localized: "Light", bundle: .localization)
         }
     }
 
@@ -59,29 +60,29 @@ public enum ThemeAtmosphere: String, CaseIterable, Identifiable, Codable, Sendab
 
     public var title: String {
         switch self {
-        case .native: "Native"
-        case .pitchBlack: "Pitch Black"
-        case .carbonStudio: "Carbon Studio"
-        case .deepOcean: "Deep Ocean"
-        case .arenaBoost: "Arena Boost"
-        case .nordicFrost: "Nordic Frost"
-        case .catppuccinMocha: "Catppuccin Mocha"
-        case .catppuccinMacchiato: "Catppuccin Macchiato"
-        case .catppuccinFrappe: "Catppuccin Frappé"
+        case .native: String(localized: "Native", bundle: .localization)
+        case .pitchBlack: String(localized: "Pitch Black", bundle: .localization)
+        case .carbonStudio: String(localized: "Carbon Studio", bundle: .localization)
+        case .deepOcean: String(localized: "Deep Ocean", bundle: .localization)
+        case .arenaBoost: String(localized: "Arena Boost", bundle: .localization)
+        case .nordicFrost: String(localized: "Nordic Frost", bundle: .localization)
+        case .catppuccinMocha: String(localized: "Catppuccin Mocha", bundle: .localization)
+        case .catppuccinMacchiato: String(localized: "Catppuccin Macchiato", bundle: .localization)
+        case .catppuccinFrappe: String(localized: "Catppuccin Frappé", bundle: .localization)
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .native: "macOS system surfaces"
-        case .pitchBlack: "Zero-glow OLED canvas"
-        case .carbonStudio: "Warm broadcast console"
-        case .deepOcean: "Abyssal midnight slate"
-        case .arenaBoost: "High-energy twilight"
-        case .nordicFrost: "Crisp arctic slate"
-        case .catppuccinMocha: "Cozy dark pastel"
-        case .catppuccinMacchiato: "Velvet mid-tone pastel"
-        case .catppuccinFrappe: "Muted dusk pastel"
+        case .native: String(localized: "macOS system surfaces", bundle: .localization)
+        case .pitchBlack: String(localized: "Zero-glow OLED canvas", bundle: .localization)
+        case .carbonStudio: String(localized: "Warm broadcast console", bundle: .localization)
+        case .deepOcean: String(localized: "Abyssal midnight slate", bundle: .localization)
+        case .arenaBoost: String(localized: "High-energy twilight", bundle: .localization)
+        case .nordicFrost: String(localized: "Crisp arctic slate", bundle: .localization)
+        case .catppuccinMocha: String(localized: "Cozy dark pastel", bundle: .localization)
+        case .catppuccinMacchiato: String(localized: "Velvet mid-tone pastel", bundle: .localization)
+        case .catppuccinFrappe: String(localized: "Muted dusk pastel", bundle: .localization)
         }
     }
 
@@ -175,9 +176,9 @@ public enum ThemeAccentMode: String, CaseIterable, Identifiable, Codable, Sendab
 
     public var title: String {
         switch self {
-        case .atmosphere: "Atmosphere Default"
-        case .system: "macOS System"
-        case .custom: "Custom"
+        case .atmosphere: String(localized: "Atmosphere Default", bundle: .localization)
+        case .system: String(localized: "macOS System", bundle: .localization)
+        case .custom: String(localized: "Custom", bundle: .localization)
         }
     }
 }
@@ -191,17 +192,17 @@ public enum ThemeSurfaceStyle: String, CaseIterable, Identifiable, Codable, Send
 
     public var title: String {
         switch self {
-        case .glass: "Liquid Glass"
-        case .tintedGlass: "Tinted Glass"
-        case .matte: "Solid Matte"
+        case .glass: String(localized: "Liquid Glass", bundle: .localization)
+        case .tintedGlass: String(localized: "Tinted Glass", bundle: .localization)
+        case .matte: String(localized: "Solid Matte", bundle: .localization)
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .glass: "System-drawn translucency that blends with your desktop."
-        case .tintedGlass: "Translucent panels subtly infused with your active atmosphere and accent."
-        case .matte: "Opaque studio surfaces with crisp borders and zero desktop wallpaper bleed-through."
+        case .glass: String(localized: "System-drawn translucency that blends with your desktop.", bundle: .localization)
+        case .tintedGlass: String(localized: "Translucent panels subtly infused with your active atmosphere and accent.", bundle: .localization)
+        case .matte: String(localized: "Opaque studio surfaces with crisp borders and zero desktop wallpaper bleed-through.", bundle: .localization)
         }
     }
 }
@@ -219,19 +220,21 @@ public struct ThemeSwatch: Identifiable, Equatable, Sendable {
         self.secondaryHex = secondaryHex
     }
 
-    public static let all: [ThemeSwatch] = [
-        ThemeSwatch(id: "teal", title: "Electric Teal", primaryHex: "#00E5CC", secondaryHex: "#00A3FF"),
-        ThemeSwatch(id: "blue", title: "Cobalt Pulse", primaryHex: "#38BDF8", secondaryHex: "#3B82F6"),
-        ThemeSwatch(id: "indigo", title: "Ultraviolet", primaryHex: "#6366F1", secondaryHex: "#A855F7"),
-        ThemeSwatch(id: "catppuccin_mauve", title: "Catppuccin Mauve", primaryHex: "#CBA6F7", secondaryHex: "#B4BEFE"),
-        ThemeSwatch(id: "catppuccin_pink", title: "Catppuccin Rosewater", primaryHex: "#F5C2E7", secondaryHex: "#FAB387"),
-        ThemeSwatch(id: "arena", title: "Boost Magenta", primaryHex: "#F43F5E", secondaryHex: "#A855F7"),
-        ThemeSwatch(id: "crimson", title: "Apex Crimson", primaryHex: "#EF4444", secondaryHex: "#F97316"),
-        ThemeSwatch(id: "ember", title: "Studio Ember", primaryHex: "#FF6B2C", secondaryHex: "#FFB800"),
-        ThemeSwatch(id: "amber", title: "Solar Gold", primaryHex: "#F59E0B", secondaryHex: "#FACC15"),
-        ThemeSwatch(id: "emerald", title: "Pitch Mint", primaryHex: "#10B981", secondaryHex: "#06B6D4"),
-        ThemeSwatch(id: "frost", title: "Glacier", primaryHex: "#88C0D0", secondaryHex: "#5E81AC")
-    ]
+    public static var all: [ThemeSwatch] {
+        [
+            ThemeSwatch(id: "teal", title: String(localized: "Electric Teal", bundle: .localization), primaryHex: "#00E5CC", secondaryHex: "#00A3FF"),
+            ThemeSwatch(id: "blue", title: String(localized: "Cobalt Pulse", bundle: .localization), primaryHex: "#38BDF8", secondaryHex: "#3B82F6"),
+            ThemeSwatch(id: "indigo", title: String(localized: "Ultraviolet", bundle: .localization), primaryHex: "#6366F1", secondaryHex: "#A855F7"),
+            ThemeSwatch(id: "catppuccin_mauve", title: String(localized: "Catppuccin Mauve", bundle: .localization), primaryHex: "#CBA6F7", secondaryHex: "#B4BEFE"),
+            ThemeSwatch(id: "catppuccin_pink", title: String(localized: "Catppuccin Rosewater", bundle: .localization), primaryHex: "#F5C2E7", secondaryHex: "#FAB387"),
+            ThemeSwatch(id: "arena", title: String(localized: "Boost Magenta", bundle: .localization), primaryHex: "#F43F5E", secondaryHex: "#A855F7"),
+            ThemeSwatch(id: "crimson", title: String(localized: "Apex Crimson", bundle: .localization), primaryHex: "#EF4444", secondaryHex: "#F97316"),
+            ThemeSwatch(id: "ember", title: String(localized: "Studio Ember", bundle: .localization), primaryHex: "#FF6B2C", secondaryHex: "#FFB800"),
+            ThemeSwatch(id: "amber", title: String(localized: "Solar Gold", bundle: .localization), primaryHex: "#F59E0B", secondaryHex: "#FACC15"),
+            ThemeSwatch(id: "emerald", title: String(localized: "Pitch Mint", bundle: .localization), primaryHex: "#10B981", secondaryHex: "#06B6D4"),
+            ThemeSwatch(id: "frost", title: String(localized: "Glacier", bundle: .localization), primaryHex: "#88C0D0", secondaryHex: "#5E81AC")
+        ]
+    }
 }
 
 public struct ProfileThemeSnapshot: Codable, Equatable, Sendable {
@@ -268,9 +271,9 @@ public struct ProfileThemeSnapshot: Codable, Equatable, Sendable {
         let accent: String
         switch ThemeAccentMode(rawValue: accentModeRawValue) ?? .atmosphere {
         case .atmosphere:
-            accent = "Theme accent"
+            accent = String(localized: "Theme accent", bundle: .localization)
         case .system:
-            accent = "System accent"
+            accent = String(localized: "System accent", bundle: .localization)
         case .custom:
             accent = useDualToneAccent
                 ? "\(ColorHex.normalized(primaryAccentHex)) → \(ColorHex.normalized(secondaryAccentHex))"

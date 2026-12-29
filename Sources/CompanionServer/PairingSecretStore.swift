@@ -1,4 +1,5 @@
 import Foundation
+import Localization
 import Security
 
 /// Persists the pairing secrets (base64, keyed by device id) that paired
@@ -17,10 +18,10 @@ public enum PairingSecretStoreError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .keychain(let status):
-            let message = SecCopyErrorMessageString(status, nil) as String? ?? "unknown"
-            return "Keychain error \(status): \(message)"
+            let message = SecCopyErrorMessageString(status, nil) as String? ?? String(localized: "unknown", bundle: .localization)
+            return String(localized: "Keychain error \(Int(status)): \(message)", bundle: .localization)
         case .corruptItem:
-            return "Stored pairing secrets could not be read."
+            return String(localized: "Stored pairing secrets could not be read.", bundle: .localization)
         }
     }
 }

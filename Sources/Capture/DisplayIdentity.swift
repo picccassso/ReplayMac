@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import Localization
 
 /// Stable identity for a display.
 ///
@@ -276,8 +277,8 @@ public enum DisplayIdentity {
             return screen.localizedName
         }
         if isBuiltin(displayID: displayID) {
-            return "Built-in Display"
+            return String(localized: "Built-in Display", bundle: .localization)
         }
-        return "Display \(displayID)"
+        return String(localized: "Display \(Int(displayID))", bundle: .localization)
     }
 }

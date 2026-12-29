@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Localization
 import Save
 import UniformTypeIdentifiers
 import Defaults
@@ -88,31 +89,31 @@ public struct ClipLibraryView: View {
         .onReceive(NotificationCenter.default.publisher(for: .replayCapClipSaved)) { _ in
             Task { await model.reload() }
         }
-        .alert("Delete Clip?", isPresented: deleteAlertBinding, presenting: state.deleteCandidate) { row in
-            Button("Delete", role: .destructive) {
+        .alert(String(localized: "Delete Clip?", bundle: .localization), isPresented: deleteAlertBinding, presenting: state.deleteCandidate) { row in
+            Button(String(localized: "Delete", bundle: .localization), role: .destructive) {
                 Task {
                     await model.delete(row)
                     state.selection.remove(row.id)
                     state.deleteCandidate = nil
                 }
             }
-            Button("Cancel", role: .cancel) {
+            Button(String(localized: "Cancel", bundle: .localization), role: .cancel) {
                 state.deleteCandidate = nil
             }
         } message: { row in
-            Text("Move \(row.fileName) to Trash?")
+            Text("Move \(row.fileName) to Trash?", bundle: .localization)
         }
-        .alert("Delete \(selectedRows.count) Clips?", isPresented: $state.bulkDeletePresented) {
-            Button("Delete", role: .destructive) {
+        .alert(String(localized: "Delete \(selectedRows.count) Clips?", bundle: .localization), isPresented: $state.bulkDeletePresented) {
+            Button(String(localized: "Delete", bundle: .localization), role: .destructive) {
                 let targets = selectedRows
                 Task {
                     await model.delete(targets)
                     pruneSelectionToExistingRows()
                 }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(String(localized: "Cancel", bundle: .localization), role: .cancel) {}
         } message: {
-            Text("Move \(selectedRows.count) clips to Trash? Favorites are included.")
+            Text("Move \(selectedRows.count) clips to Trash? Favorites are included.", bundle: .localization)
         }
         .sheet(isPresented: previewSheetBinding) {
             if let previewURL = state.previewURL {
@@ -124,7 +125,7 @@ public struct ClipLibraryView: View {
         .sheet(isPresented: $state.cleanupSheetPresented) {
             VStack(spacing: 0) {
                 if !windowState.editors.isEmpty || windowState.exports.isBusy {
-                    Text("Clips currently being edited or exported are kept.")
+                    Text("Clips currently being edited or exported are kept.", bundle: .localization)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.top, 16)
@@ -175,7 +176,9 @@ public struct ClipLibraryView: View {
 
     private var librarySummaryHeader: some View {
         let summary = model.storageSummary
-        let clips = summary.clipCount == 1 ? "1 clip" : "\(summary.clipCount) clips"
+        let clips = summary.clipCount == 1
+            ? String(localized: "1 clip", bundle: .localization)
+            : String(localized: "\(summary.clipCount) clips", bundle: .localization)
         let size = ByteCountFormatter.string(fromByteCount: summary.totalBytes, countStyle: .file)
         let matchingRows = visibleRows
         let sections = visibleSections
@@ -190,9 +193,9 @@ public struct ClipLibraryView: View {
                     Image(systemName: !state.searchText.isEmpty ? "magnifyingglass" : "line.3.horizontal.decrease.circle.fill")
                         .font(.system(size: 11))
                         .foregroundStyle(AppTheme.accent)
-                    Text("\(filteredCount) matching · \(filteredSize)")
+                    Text("\(filteredCount) matching · \(filteredSize)", bundle: .localization)
                         .foregroundStyle(AppTheme.textPrimary)
-                    Text("(\(clips) · \(size) total)")
+                    Text("(\(clips) · \(size) total)", bundle: .localization)
                         .foregroundStyle(AppTheme.textSecondary)
                 } else {
                     Image(systemName: "film.stack")
@@ -213,14 +216,20 @@ public struct ClipLibraryView: View {
                         }
                     } label: {
                         Label(
-                            allCollapsed ? "Expand All" : "Collapse All",
+                            allCollapsed
+                                ? String(localized: "Expand All", bundle: .localization)
+                                : String(localized: "Collapse All", bundle: .localization),
                             systemImage: allCollapsed ? "chevron.down.square" : "chevron.right.square"
                         )
                         .labelStyle(.titleAndIcon)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(AppTheme.textSecondary)
-                    .help(allCollapsed ? "Expand all sections" : "Collapse all sections")
+                    .help(
+                        allCollapsed
+                            ? String(localized: "Expand all sections", bundle: .localization)
+                            : String(localized: "Collapse all sections", bundle: .localization)
+                    )
                 }
 
                 if layout == .grid {
@@ -242,7 +251,7 @@ public struct ClipLibraryView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 if favoritesOnly {
-                    filterChip(title: "Favorites", systemImage: "star.fill", tint: .yellow) {
+                    filterChip(title: String(localized: "Favorites", bundle: .localization), systemImage: "star.fill", tint: .yellow) {
                         favoritesOnly = false
                     }
                 }
@@ -256,7 +265,7 @@ public struct ClipLibraryView: View {
                         selectedTags.removeAll { $0.caseInsensitiveCompare(tag) == .orderedSame }
                     }
                 }
-                Button("Clear Filters") {
+                Button(String(localized: "Clear Filters", bundle: .localization)) {
                     ClipLibraryViewOptions.resetFilters()
                 }
                 .buttonStyle(.plain)
@@ -290,7 +299,7 @@ public struct ClipLibraryView: View {
             .overlay(Capsule().stroke(AppTheme.accent.opacity(0.22), lineWidth: 0.5))
         }
         .buttonStyle(.plain)
-        .help("Remove \(title) filter")
+        .help(String(localized: "Remove \(title) filter", bundle: .localization))
     }
 
     @ViewBuilder
@@ -313,17 +322,25 @@ public struct ClipLibraryView: View {
             }
 
             VStack(spacing: 6) {
-                Text(model.rows.isEmpty ? "No Clips Yet" : "No Matching Clips")
+                Text(
+                    model.rows.isEmpty
+                        ? String(localized: "No Clips Yet", bundle: .localization)
+                        : String(localized: "No Matching Clips", bundle: .localization)
+                )
                     .font(.system(size: 18, weight: .bold, design: .rounded))
                     .foregroundStyle(AppTheme.textPrimary)
 
-                Text(model.rows.isEmpty ? "Saved clips will appear here." : "Try another search or adjust your active filters.")
+                Text(
+                    model.rows.isEmpty
+                        ? String(localized: "Saved clips will appear here.", bundle: .localization)
+                        : String(localized: "Try another search or adjust your active filters.", bundle: .localization)
+                )
                     .font(.system(size: 13, weight: .regular, design: .rounded))
                     .foregroundStyle(AppTheme.textSecondary)
             }
 
             if !model.rows.isEmpty && (hasActiveFilters || !state.searchText.isEmpty) {
-                Button("Reset Filters") {
+                Button(String(localized: "Reset Filters", bundle: .localization)) {
                     state.searchText = ""
                     ClipLibraryViewOptions.resetFilters()
                 }
@@ -338,18 +355,23 @@ public struct ClipLibraryView: View {
     func clipContextMenu(for targets: [ClipRow]) -> some View {
         if !targets.isEmpty {
             if let row = targets.first, targets.count == 1 {
-                Button("Quick Preview") { state.previewURL = row.info.fileURL }
-                Button("Trim & Export…") { openTrim(row.info.fileURL) }
-                Button("Export as GIF…") { exportWholeClipGIF(for: row) }
+                Button(String(localized: "Quick Preview", bundle: .localization)) { state.previewURL = row.info.fileURL }
+                Button(String(localized: "Trim & Export…", bundle: .localization)) { openTrim(row.info.fileURL) }
+                Button(String(localized: "Export as GIF…", bundle: .localization)) { exportWholeClipGIF(for: row) }
                     .disabled(windowState.exports.isBusy || !canExportGIF(row))
-                Button("Edit Info…") { editInfo(for: row) }
-                Button("Copy File") { copyFile(row.info.fileURL) }
+                Button(String(localized: "Edit Info…", bundle: .localization)) { editInfo(for: row) }
+                Button(String(localized: "Copy File", bundle: .localization)) { copyFile(row.info.fileURL) }
             }
-            Button("Reveal in Finder") {
+            Button(String(localized: "Reveal in Finder", bundle: .localization)) {
                 NSWorkspace.shared.activateFileViewerSelecting(targets.map(\.info.fileURL))
             }
             Divider()
-            Button(targets.count == 1 ? "Delete Clip" : "Delete \(targets.count) Clips", role: .destructive) {
+            Button(
+                targets.count == 1
+                    ? String(localized: "Delete Clip", bundle: .localization)
+                    : String(localized: "Delete \(targets.count) Clips", bundle: .localization),
+                role: .destructive
+            ) {
                 requestDelete(targets)
             }
             .disabled(targets.contains { windowState.isProtected($0.info.fileURL) })
@@ -395,8 +417,16 @@ public struct ClipLibraryView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(row.userMetadata.isFavorite ? "Remove favorite" : "Mark favorite")
-                .accessibilityLabel(row.userMetadata.isFavorite ? "Remove favorite" : "Mark favorite")
+                .help(
+                    row.userMetadata.isFavorite
+                        ? String(localized: "Remove favorite", bundle: .localization)
+                        : String(localized: "Mark favorite", bundle: .localization)
+                )
+                .accessibilityLabel(
+                    row.userMetadata.isFavorite
+                        ? String(localized: "Remove favorite", bundle: .localization)
+                        : String(localized: "Mark favorite", bundle: .localization)
+                )
 
                 HStack(spacing: 6) {
                     Text(row.displayTitle)
@@ -406,7 +436,11 @@ public struct ClipLibraryView: View {
                         .truncationMode(.middle)
 
                     if !state.isDetailsExpanded, !row.userMetadata.tags.isEmpty {
-                        Text(row.userMetadata.tags.count == 1 ? "1 tag" : "\(row.userMetadata.tags.count) tags")
+                        Text(
+                            row.userMetadata.tags.count == 1
+                                ? String(localized: "1 tag", bundle: .localization)
+                                : String(localized: "\(row.userMetadata.tags.count) tags", bundle: .localization)
+                        )
                             .font(.system(size: 11, weight: .medium, design: .rounded))
                             .foregroundStyle(AppTheme.accent)
                             .padding(.horizontal, 6)
@@ -418,7 +452,11 @@ public struct ClipLibraryView: View {
                     if isExportingThisClip {
                         HStack(spacing: 4) {
                             ProgressView().controlSize(.mini)
-                            Text(windowState.exports.title.isEmpty ? "Exporting" : windowState.exports.title)
+                            Text(
+                                windowState.exports.title.isEmpty
+                                    ? String(localized: "Exporting", bundle: .localization)
+                                    : windowState.exports.title
+                            )
                         }
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(AppTheme.accent)
@@ -434,78 +472,95 @@ public struct ClipLibraryView: View {
                 Button {
                     state.previewURL = row.info.fileURL
                 } label: {
-                    Label("Preview", systemImage: "play.fill")
+                    Label(String(localized: "Preview", bundle: .localization), systemImage: "play.fill")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(AppTheme.accent)
                 .controlSize(.small)
-                .help("Quick preview")
+                .help(String(localized: "Quick preview", bundle: .localization))
 
                 Menu {
                     Button {
                         openTrim(row.info.fileURL)
                     } label: {
-                        Label("Trim & Export…", systemImage: "scissors")
+                        Label(String(localized: "Trim & Export…", bundle: .localization), systemImage: "scissors")
                     }
                     Button {
                         exportWholeClipGIF(for: row)
                     } label: {
-                        Label("Export as GIF…", systemImage: "photo.stack")
+                        Label(String(localized: "Export as GIF…", bundle: .localization), systemImage: "photo.stack")
                     }
                     .disabled(windowState.exports.isBusy || !canExportGIF(row))
                 } label: {
-                    Label("Trim", systemImage: "scissors")
+                    Label(String(localized: "Trim", bundle: .localization), systemImage: "scissors")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                 } primaryAction: {
                     openTrim(row.info.fileURL)
                 }
                 .controlSize(.small)
                 .fixedSize()
-                .help("Trim or crop the clip, choose an audio track, or export the whole clip as a GIF")
+                .help(String(localized: "Trim or crop the clip, choose an audio track, or export the whole clip as a GIF", bundle: .localization))
 
                 Button {
                     copyFile(row.info.fileURL)
                 } label: {
-                    Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+                    Label(
+                        isCopied
+                            ? String(localized: "Copied", bundle: .localization)
+                            : String(localized: "Copy", bundle: .localization),
+                        systemImage: isCopied ? "checkmark" : "doc.on.doc"
+                    )
                         .labelStyle(.iconOnly)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                 }
                 .controlSize(.small)
-                .help(isCopied ? "Copied to clipboard" : "Copy file to clipboard")
-                .accessibilityLabel(isCopied ? "Copied file" : "Copy file")
+                .help(
+                    isCopied
+                        ? String(localized: "Copied to clipboard", bundle: .localization)
+                        : String(localized: "Copy file to clipboard", bundle: .localization)
+                )
+                .accessibilityLabel(
+                    isCopied
+                        ? String(localized: "Copied file", bundle: .localization)
+                        : String(localized: "Copy file", bundle: .localization)
+                )
 
                 ShareLink(item: row.info.fileURL) {
-                    Label("Share", systemImage: "square.and.arrow.up")
+                    Label(String(localized: "Share", bundle: .localization), systemImage: "square.and.arrow.up")
                         .labelStyle(.iconOnly)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                 }
                 .controlSize(.small)
-                .help("Share clip")
-                .accessibilityLabel("Share clip")
+                .help(String(localized: "Share clip", bundle: .localization))
+                .accessibilityLabel(String(localized: "Share clip", bundle: .localization))
 
                 Button {
                     state.isDetailsExpanded.toggle()
                 } label: {
-                    Label("Info", systemImage: state.isDetailsExpanded || hasMetadataBadge ? "info.circle.fill" : "info.circle")
+                    Label(String(localized: "Info", bundle: .localization), systemImage: state.isDetailsExpanded || hasMetadataBadge ? "info.circle.fill" : "info.circle")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                 }
                 .controlSize(.small)
                 .tint(state.isDetailsExpanded ? AppTheme.accent : nil)
-                .help(state.isDetailsExpanded ? "Hide clip details" : "Rename clip or edit tags and notes")
+                .help(
+                    state.isDetailsExpanded
+                        ? String(localized: "Hide clip details", bundle: .localization)
+                        : String(localized: "Rename clip or edit tags and notes", bundle: .localization)
+                )
 
                 Button(role: .destructive) {
                     requestDelete([row])
                 } label: {
-                    Label("Delete", systemImage: "trash")
+                    Label(String(localized: "Delete", bundle: .localization), systemImage: "trash")
                         .labelStyle(.iconOnly)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                 }
                 .controlSize(.small)
                 .tint(AppTheme.danger)
                 .disabled(isProtected)
-                .help("Move this clip to Trash")
-                .accessibilityLabel("Delete clip")
+                .help(String(localized: "Move this clip to Trash", bundle: .localization))
+                .accessibilityLabel(String(localized: "Delete clip", bundle: .localization))
 
                 Button {
                     state.selection = []
@@ -517,8 +572,8 @@ public struct ClipLibraryView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Clear selection")
-                .accessibilityLabel("Clear selection")
+                .help(String(localized: "Clear selection", bundle: .localization))
+                .accessibilityLabel(String(localized: "Clear selection", bundle: .localization))
             }
 
             if state.isDetailsExpanded {
@@ -526,29 +581,29 @@ public struct ClipLibraryView: View {
 
                 VStack(spacing: 8) {
                     HStack(spacing: 10) {
-                        TextField("Display title", text: $state.metadataDraft.displayName)
+                        TextField(String(localized: "Display title", bundle: .localization), text: $state.metadataDraft.displayName)
                             .textFieldStyle(.roundedBorder)
                             .onSubmit { saveChanges(for: row) }
 
-                        TextField("File name", text: $state.renameDraft)
+                        TextField(String(localized: "File name", bundle: .localization), text: $state.renameDraft)
                             .textFieldStyle(.roundedBorder)
                             .disabled(isProtected)
                             .onSubmit { saveChanges(for: row) }
                     }
 
                     HStack(spacing: 10) {
-                        TextField("Tags, comma separated", text: Binding(
+                        TextField(String(localized: "Tags, comma separated", bundle: .localization), text: Binding(
                             get: { state.metadataDraft.tags.joined(separator: ", ") },
                             set: { state.metadataDraft.tags = Self.parseTags($0) }
                         ))
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { saveChanges(for: row) }
 
-                        TextField("Notes", text: $state.metadataDraft.notes)
+                        TextField(String(localized: "Notes", bundle: .localization), text: $state.metadataDraft.notes)
                             .textFieldStyle(.roundedBorder)
                             .onSubmit { saveChanges(for: row) }
 
-                        Button("Save") {
+                        Button(String(localized: "Save", bundle: .localization)) {
                             saveChanges(for: row)
                         }
                         .buttonStyle(.borderedProminent)
@@ -565,7 +620,7 @@ public struct ClipLibraryView: View {
 
     private func batchBarView(for rows: [ClipRow]) -> some View {
         HStack(spacing: 8) {
-            Text("\(rows.count) selected")
+            Text("\(rows.count) selected", bundle: .localization)
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                 .foregroundStyle(AppTheme.textPrimary)
                 .fixedSize()
@@ -573,7 +628,7 @@ public struct ClipLibraryView: View {
             Button {
                 model.setFavorite(rows, to: true)
             } label: {
-                Label("Favorite", systemImage: "star.fill")
+                Label(String(localized: "Favorite", bundle: .localization), systemImage: "star.fill")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
             }
             .controlSize(.small)
@@ -581,24 +636,24 @@ public struct ClipLibraryView: View {
             Button {
                 model.setFavorite(rows, to: false)
             } label: {
-                Label("Unfavorite", systemImage: "star.slash")
+                Label(String(localized: "Unfavorite", bundle: .localization), systemImage: "star.slash")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
             }
             .controlSize(.small)
 
             ShareLink(items: rows.map(\.info.fileURL)) {
-                Label("Share", systemImage: "square.and.arrow.up")
+                Label(String(localized: "Share", bundle: .localization), systemImage: "square.and.arrow.up")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
             }
             .controlSize(.small)
 
-            TextField("Add tag…", text: $state.bulkTagDraft)
+            TextField(String(localized: "Add tag…", bundle: .localization), text: $state.bulkTagDraft)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12, weight: .regular, design: .rounded))
                 .frame(minWidth: 110, maxWidth: 180)
                 .onSubmit { applyBulkTag(to: rows) }
 
-            Button("Add") {
+            Button(String(localized: "Add", bundle: .localization)) {
                 applyBulkTag(to: rows)
             }
             .controlSize(.small)
@@ -609,7 +664,7 @@ public struct ClipLibraryView: View {
             Button(role: .destructive) {
                 requestDelete(rows)
             } label: {
-                Label("Delete \(rows.count)", systemImage: "trash")
+                Label(String(localized: "Delete \(rows.count)", bundle: .localization), systemImage: "trash")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
             }
             .controlSize(.small)
@@ -626,8 +681,8 @@ public struct ClipLibraryView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Clear selection")
-            .accessibilityLabel("Clear selection")
+            .help(String(localized: "Clear selection", bundle: .localization))
+            .accessibilityLabel(String(localized: "Clear selection", bundle: .localization))
         }
     }
 
@@ -739,10 +794,10 @@ public struct ClipLibraryView: View {
         let sourceURL = row.info.fileURL
         let end = row.info.duration.isFinite ? row.info.duration : 0
         guard end > 0 else { return }
-        windowState.exports.start(source: sourceURL, title: "Exporting GIF", origin: .mainWindow) {
+        windowState.exports.start(source: sourceURL, title: String(localized: "Exporting GIF", bundle: .localization), origin: .mainWindow) {
             let suggestedURL = GIFExporter.uniqueOutputURL(basedOn: sourceURL)
             guard let outputURL = await ExportDestinationPicker.chooseDestination(
-                suggestedURL: suggestedURL, contentType: .gif, title: "Export GIF"
+                suggestedURL: suggestedURL, contentType: .gif, title: String(localized: "Export GIF", bundle: .localization)
             ) else { return nil }
             return try await ClipExportCoordinator.write(source: sourceURL, destination: outputURL) { staged in
                 try await GIFExporter.export(sourceURL: sourceURL, startSeconds: 0, endSeconds: end, to: staged)

@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Localization
 
 enum TrimExportResolution: String, CaseIterable, Identifiable, Sendable {
     case source
@@ -10,7 +11,7 @@ enum TrimExportResolution: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .source: return "Original"
+        case .source: return String(localized: "Original", bundle: .localization)
         case .fullHD: return "1080p"
         case .HD: return "720p"
         }
@@ -74,10 +75,10 @@ enum TrimExportQuality: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .source: return "Source"
-        case .compact: return "Compact"
-        case .balanced: return "Balanced"
-        case .high: return "High"
+        case .source: return String(localized: "Source", bundle: .localization)
+        case .compact: return String(localized: "Compact", bundle: .localization)
+        case .balanced: return String(localized: "Balanced", bundle: .localization)
+        case .high: return String(localized: "High", bundle: .localization)
         }
     }
 

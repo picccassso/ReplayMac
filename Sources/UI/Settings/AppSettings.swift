@@ -3,6 +3,7 @@ import Capture
 import Foundation
 import Branding
 import Defaults
+import Localization
 import os
 import Save
 
@@ -33,13 +34,13 @@ public enum CaptureResolution: String, CaseIterable, Identifiable {
     public var title: String {
         switch self {
         case .native:
-            return "Current"
+            return String(localized: "Current", bundle: .localization)
         case .retina:
-            return "Retina"
+            return String(localized: "Retina", bundle: .localization)
         case .half:
-            return "Half"
+            return String(localized: "Half", bundle: .localization)
         case .custom:
-            return "Custom"
+            return String(localized: "Custom", bundle: .localization)
         }
     }
 }
@@ -53,9 +54,9 @@ public enum CaptureMode: String, CaseIterable, Identifiable {
     public var title: String {
         switch self {
         case .single:
-            return "Single Display"
+            return String(localized: "Single Display", bundle: .localization)
         case .dualSideBySide:
-            return "Dual Side-by-Side"
+            return String(localized: "Dual Side-by-Side", bundle: .localization)
         }
     }
 }
@@ -69,9 +70,9 @@ public enum DualCaptureSaveMode: String, CaseIterable, Identifiable {
     public var title: String {
         switch self {
         case .sideBySide:
-            return "One side-by-side file"
+            return String(localized: "One side-by-side file", bundle: .localization)
         case .separateFiles:
-            return "Two separate files"
+            return String(localized: "Two separate files", bundle: .localization)
         }
     }
 }
@@ -87,13 +88,13 @@ public enum QualityPreset: String, CaseIterable, Identifiable {
     public var title: String {
         switch self {
         case .performance:
-            return "Performance"
+            return String(localized: "Performance", bundle: .localization)
         case .quality:
-            return "Quality"
+            return String(localized: "Quality", bundle: .localization)
         case .ultra:
-            return "Ultra"
+            return String(localized: "Ultra", bundle: .localization)
         case .custom:
-            return "Custom"
+            return String(localized: "Custom", bundle: .localization)
         }
     }
 }
@@ -108,11 +109,11 @@ public enum LongBufferDuration: Int, CaseIterable, Identifiable {
     public var title: String {
         switch self {
         case .fiveMinutes:
-            return "5 minutes"
+            return String(localized: "5 minutes", bundle: .localization)
         case .tenMinutes:
-            return "10 minutes"
+            return String(localized: "10 minutes", bundle: .localization)
         case .thirtyMinutes:
-            return "30 minutes"
+            return String(localized: "30 minutes", bundle: .localization)
         }
     }
 

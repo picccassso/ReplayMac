@@ -4,6 +4,7 @@ import CompanionServer
 import Defaults
 import Hotkeys
 import KeyboardShortcuts
+import Localization
 import SwiftUI
 
 /// A control centre for the window: the menu bar's capture actions, live
@@ -107,12 +108,13 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     let quickAvailable = ReplayControlLabels.quickReplayAvailable(
                         bufferedSeconds: menuBar.bufferedSeconds, capSeconds: replaySeconds)
-                    meter("Quick replay", available: quickAvailable, capSeconds: replaySeconds,
-                          detail: "\(menuBar.formattedBufferMemory) in memory")
+                    meter(String(localized: "Quick replay", bundle: .localization), available: quickAvailable, capSeconds: replaySeconds,
+                          detail: String(localized: "\(menuBar.formattedBufferMemory) in memory", bundle: .localization))
                     if AppSettings.isFeatureEnabled(.extendedReplay) && longBufferEnabled {
-                        meter("Extended replay",
+                        meter(String(localized: "Extended replay", bundle: .localization),
                               available: min(menuBar.extendedBufferElapsedSeconds, TimeInterval(longBufferSeconds)),
-                              capSeconds: longBufferSeconds, detail: "Kept on disk")
+                              capSeconds: longBufferSeconds,
+                              detail: String(localized: "Kept on disk", bundle: .localization))
                     }
                 }
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
@@ -135,7 +137,7 @@ struct HomeView: View {
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 12)
                     .accessibilityHidden(true)
-                Text("Stop Buffer")
+                Text("Stop Buffer", bundle: .localization)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .fixedSize()
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { stopLabelWidth = $0 }
@@ -152,7 +154,7 @@ struct HomeView: View {
         .buttonStyle(HomeStatusButtonStyle())
         .help(shortcuts[.toggleRecording].map { "\(label.title) (\($0))" } ?? label.title)
         .accessibilityLabel(label.title)
-        .accessibilityHint(shortcuts[.toggleRecording].map { "Shortcut \($0)" } ?? "")
+        .accessibilityHint(shortcuts[.toggleRecording].map { String(localized: "Shortcut \($0)", bundle: .localization) } ?? "")
     }
 
     private var companionConnectionLabel: String? {
@@ -161,11 +163,11 @@ struct HomeView: View {
            let firstId = companionServer.connectedDeviceIds.first,
            let device = pairingManager.device(for: firstId),
            !device.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return "\(device.name) Connected"
+            return String(localized: "\(device.name) Connected", bundle: .localization)
         } else if companionServer.connectedClientsCount == 1 {
-            return "Companion Connected"
+            return String(localized: "Companion Connected", bundle: .localization)
         } else {
-            return "\(companionServer.connectedClientsCount) Companions Connected"
+            return String(localized: "\(companionServer.connectedClientsCount) Companions Connected", bundle: .localization)
         }
     }
 
@@ -190,30 +192,36 @@ struct HomeView: View {
             .overlay(Capsule().stroke(AppTheme.success.opacity(0.25), lineWidth: 0.5))
         }
         .buttonStyle(CompanionPillButtonStyle())
-        .help("Companion app connected. Click to open Companion Settings.")
-        .accessibilityLabel("\(label), open Companion Settings")
+        .help(String(localized: "Companion app connected. Click to open Companion Settings.", bundle: .localization))
+        .accessibilityLabel(String(localized: "\(label), open Companion Settings", bundle: .localization))
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.95)))
     }
 
     private var headline: String {
-        if menuBar.isSessionRecording { return "Session recording" }
-        return menuBar.isRecording ? "Replay buffer running" : "Not recording"
+        if menuBar.isSessionRecording { return String(localized: "Session recording", bundle: .localization) }
+        return menuBar.isRecording
+            ? String(localized: "Replay buffer running", bundle: .localization)
+            : String(localized: "Not recording", bundle: .localization)
     }
 
     private var subheadline: String {
         guard menuBar.isRecording || menuBar.isSessionRecording else {
-            return "Start the replay buffer to keep your last \(replaySeconds) seconds ready to save."
+            return String(localized: "Start the replay buffer to keep your last \(replaySeconds) seconds ready to save.", bundle: .localization)
         }
         var parts = [menuBar.isSessionRecording ? menuBar.formattedSessionDuration : menuBar.formattedRecordingDuration]
         if let display = menuBar.capturedDisplayName {
-            parts.append(menuBar.isUsingFallbackDisplay ? "\(display) (Fallback)" : display)
+            parts.append(
+                menuBar.isUsingFallbackDisplay
+                    ? String(localized: "\(display) (Fallback)", bundle: .localization)
+                    : display
+            )
         }
         return parts.joined(separator: " · ")
     }
 
     private func meter(_ title: String, available: TimeInterval, capSeconds: Int, detail: String) -> some View {
         let suffix = ReplayControlLabels.fillSuffix(isRecording: true, available: available, capSeconds: capSeconds)
-        let isReady = suffix == "ready"
+        let isReady = available >= TimeInterval(capSeconds)
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(title).fontWeight(.medium)
@@ -247,18 +255,18 @@ struct HomeView: View {
         let clips = existingRecentClips
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("This Session")
+                Text("This Session", bundle: .localization)
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if clips.contains(where: { !$0.kind.isScreenshot }) {
-                    Button("Show All in Clip Library") { windowState.select(.library) }
+                    Button(String(localized: "Show All in Clip Library", bundle: .localization)) { windowState.select(.library) }
                         .buttonStyle(.link)
                         .font(.system(size: 12, design: .rounded))
                 }
             }
             if clips.isEmpty {
-                Text("Clips and screenshots you save appear here until you quit \(AppBranding.name).")
+                Text("Clips and screenshots you save appear here until you quit \(AppBranding.name).", bundle: .localization)
                     .font(.system(size: 12, design: .rounded))
                     .foregroundStyle(.secondary)
                     .padding(16)
@@ -313,19 +321,24 @@ struct HomeView: View {
                 Image(systemName: "folder")
             }
             .buttonStyle(.borderless)
-            .help("Show in Finder")
-            .accessibilityLabel("Show \(clip.url.lastPathComponent) in Finder")
+            .help(String(localized: "Show in Finder", bundle: .localization))
+            .accessibilityLabel(String(localized: "Show \(clip.url.lastPathComponent) in Finder", bundle: .localization))
             if clip.kind.isScreenshot {
                 let isCopied = copiedScreenshotID == clip.id
-                Button(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc") {
+                Button(
+                    isCopied
+                        ? String(localized: "Copied", bundle: .localization)
+                        : String(localized: "Copy", bundle: .localization),
+                    systemImage: isCopied ? "checkmark" : "doc.on.doc"
+                ) {
                     copyScreenshot(clip)
                 }
                 .buttonStyle(AppButtonStyle())
-                .help("Copy screenshot to clipboard")
+                .help(String(localized: "Copy screenshot to clipboard", bundle: .localization))
             } else {
-                Button("Trim", systemImage: "scissors") { windowState.openEditor(clip.url) }
+                Button(String(localized: "Trim", bundle: .localization), systemImage: "scissors") { windowState.openEditor(clip.url) }
                     .buttonStyle(AppButtonStyle())
-                    .help("Trim or crop this clip and export it")
+                    .help(String(localized: "Trim or crop this clip and export it", bundle: .localization))
             }
         }
         .padding(.horizontal, 14)
@@ -339,7 +352,7 @@ struct HomeView: View {
         if let size = clip.fileSize {
             parts.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
         }
-        parts.append("Saved \(clip.savedAt.formatted(date: .omitted, time: .shortened))")
+        parts.append(String(localized: "Saved \(clip.savedAt.formatted(date: .omitted, time: .shortened))", bundle: .localization))
         return parts.joined(separator: " · ")
     }
 
@@ -369,12 +382,12 @@ struct HomeView: View {
     private var controlsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Controls")
+                Text("Controls", bundle: .localization)
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if hasUnboundVisibleShortcut {
-                    Button("Configure Hotkeys…") { windowState.select(.hotkeys) }
+                    Button(String(localized: "Configure Hotkeys…", bundle: .localization)) { windowState.select(.hotkeys) }
                         .buttonStyle(.link)
                         .font(.system(size: 12, design: .rounded))
                 }
@@ -435,9 +448,9 @@ struct HomeView: View {
                 Menu {
                     let runningApps = AppSettings.capturableRunningApplications()
                     if runningApps.isEmpty {
-                        Text("No running applications")
+                        Text("No running applications", bundle: .localization)
                     } else {
-                        Section("Mute Application Audio") {
+                        Section(String(localized: "Mute Application Audio", bundle: .localization)) {
                             ForEach(runningApps) { app in
                                 Toggle(
                                     app.name,
@@ -458,9 +471,9 @@ struct HomeView: View {
 
                     let nonRunningMuted = mutedAudioAppBundleIDs.filter { !AppSettings.isApplicationRunning($0) }
                     if !nonRunningMuted.isEmpty {
-                        Section("Muted (Not Running)") {
+                        Section(String(localized: "Muted (Not Running)", bundle: .localization)) {
                             ForEach(nonRunningMuted, id: \.self) { bundleID in
-                                Button("Unmute \(AppSettings.appDisplayName(for: bundleID))") {
+                                Button(String(localized: "Unmute \(AppSettings.appDisplayName(for: bundleID))", bundle: .localization)) {
                                     AppSettings.unmuteAudioApp(bundleID)
                                 }
                             }
@@ -469,13 +482,13 @@ struct HomeView: View {
 
                     if !mutedAudioAppBundleIDs.isEmpty {
                         Divider()
-                        Button("Unmute All Applications") {
+                        Button(String(localized: "Unmute All Applications", bundle: .localization)) {
                             AppSettings.unmuteAllAudioApps()
                         }
                     }
 
                     Divider()
-                    Button("Audio Settings…") {
+                    Button(String(localized: "Audio Settings…", bundle: .localization)) {
                         windowState.select(.audio)
                     }
                 } label: {
@@ -483,7 +496,7 @@ struct HomeView: View {
                 }
                 .menuStyle(.button)
                 .buttonStyle(HomeTileButtonStyle(prominent: false))
-                .help("Choose applications whose audio should be muted in recordings")
+                .help(String(localized: "Choose applications whose audio should be muted in recordings", bundle: .localization))
             } else {
                 Button {
                     windowState.select(.audio)
@@ -491,7 +504,7 @@ struct HomeView: View {
                     muteAppsTileContent(label: label, isActive: false, showsMenuChevron: false)
                 }
                 .buttonStyle(HomeTileButtonStyle(prominent: false))
-                .help("Open Audio Settings")
+                .help(String(localized: "Open Audio Settings", bundle: .localization))
             }
 
             muteAppsHint(canMuteApps: canMuteApps)
@@ -528,15 +541,15 @@ struct HomeView: View {
     @ViewBuilder
     private func muteAppsHint(canMuteApps: Bool) -> some View {
         if !captureSystemAudio {
-            Button("System audio off") { windowState.select(.audio) }
+            Button(String(localized: "System audio off", bundle: .localization)) { windowState.select(.audio) }
                 .buttonStyle(.link)
                 .font(.system(size: 11, design: .rounded))
         } else if perAppAudioEnabled {
-            Button("Selected app only") { windowState.select(.audio) }
+            Button(String(localized: "Selected app only", bundle: .localization)) { windowState.select(.audio) }
                 .buttonStyle(.link)
                 .font(.system(size: 11, design: .rounded))
         } else if mutedAudioAppBundleIDs.isEmpty {
-            Button("All apps audible") { windowState.select(.audio) }
+            Button(String(localized: "All apps audible", bundle: .localization)) { windowState.select(.audio) }
                 .buttonStyle(.link)
                 .font(.system(size: 11, design: .rounded))
         } else {
@@ -546,7 +559,7 @@ struct HomeView: View {
                 .font(.system(size: 11, design: .rounded))
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .help("Muted: \(names). Click to open Audio Settings.")
+                .help(String(localized: "Muted: \(names). Click to open Audio Settings.", bundle: .localization))
         }
     }
 
@@ -582,7 +595,7 @@ struct HomeView: View {
                     .font(.system(size: 11, design: .rounded))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 6)
-                    .accessibilityLabel("Shortcut \(shortcut)")
+                    .accessibilityLabel(String(localized: "Shortcut \(shortcut)", bundle: .localization))
             }
         }
     }

@@ -1,6 +1,7 @@
 import Branding
 import SwiftUI
 import Defaults
+import Localization
 
 extension SettingsView {
     var advancedTab: some View {
@@ -8,7 +9,7 @@ extension SettingsView {
             Section {
                 performanceControls
             } header: {
-                Text("Performance")
+                Text("Performance", bundle: .localization)
             }
         }
         .formStyle(.grouped)
@@ -18,7 +19,7 @@ extension SettingsView {
     var performanceControls: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Memory cap")
+                Text("Memory cap", bundle: .localization)
                 Spacer()
                 Text(memoryCapLabel)
                     .foregroundStyle(AppTheme.accent)
@@ -28,17 +29,17 @@ extension SettingsView {
                 .tint(AppTheme.accent)
         }
 
-        Label("Total memory shared across all replay buffers. Lower values evict oldest footage sooner.", systemImage: "info.circle")
+        Label(String(localized: "Total memory shared across all replay buffers. Lower values evict oldest footage sooner.", bundle: .localization), systemImage: "info.circle")
             .foregroundStyle(AppTheme.textSecondary)
             .font(.system(size: 12, design: .rounded))
 
         memoryNeedLabel
 
         Stepper(value: $queueDepth, in: 3...10) {
-            Text("SCK queue depth: \(queueDepth)")
+            Text("SCK queue depth: \(queueDepth)", bundle: .localization)
         }
 
-        Label("Number of frames ScreenCaptureKit can queue before \(AppBranding.name) processes them. Higher values may smooth capture but use more memory and add latency.", systemImage: "info.circle")
+        Label(String(localized: "Number of frames ScreenCaptureKit can queue before \(AppBranding.name) processes them. Higher values may smooth capture but use more memory and add latency.", bundle: .localization), systemImage: "info.circle")
             .foregroundStyle(AppTheme.textSecondary)
             .font(.system(size: 12, design: .rounded))
     }
@@ -73,7 +74,7 @@ extension SettingsView {
             ReplayMemoryCapWarning(estimate: estimate) { memoryCapMB = $0 }
         } else {
             Label(
-                "Your replay buffer needs about \(estimate.formattedRequired) (\(ReplayMemoryEstimate.formatDuration(estimate.requestedSeconds)) at \(Int(estimate.bitrateMbps)) Mbps), which fits within this cap.",
+                String(localized: "Your replay buffer needs about \(estimate.formattedRequired) (\(ReplayMemoryEstimate.formatDuration(estimate.requestedSeconds)) at \(Int(estimate.bitrateMbps)) Mbps), which fits within this cap.", bundle: .localization),
                 systemImage: "memorychip"
             )
             .foregroundStyle(AppTheme.textSecondary)

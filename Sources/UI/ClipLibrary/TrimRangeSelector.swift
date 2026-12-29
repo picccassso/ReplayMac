@@ -1,3 +1,4 @@
+import Localization
 import SwiftUI
 
 /// A compact, two-handle timeline for choosing a clip range.
@@ -54,24 +55,24 @@ struct TrimRangeSelector: View {
 
             HStack(alignment: .top) {
                 if editableTimes {
-                    TrimTimeField(title: "Start", value: $start, clamped: {
+                    TrimTimeField(endpoint: .start, value: $start, clamped: {
                         TrimRangeMath.clampedStart($0, end: end, bounds: bounds,
                                                    minimumSelection: minimumSelection)
                     }, onSeek: onSeek, onEditingChanged: onEditingChanged)
                 } else {
-                    endpointLabel("Start", time: start, alignment: .leading)
+                    endpointLabel(String(localized: "Start", bundle: .localization), time: start, alignment: .leading)
                 }
 
                 Spacer(minLength: 12)
 
                 VStack(spacing: 1) {
                     HStack(spacing: 4) {
-                        Text("Selected")
+                        Text("Selected", bundle: .localization)
                             .font(.system(size: 10, weight: .medium, design: .rounded))
                             .foregroundStyle(AppTheme.textSecondary)
                             .accessibilityHidden(true)
                         if editableTimes {
-                            TrimHelpButton(text: "Drag either handle or type the Start and End times. Enter seconds, minutes:seconds, or hours:minutes:seconds, with optional tenths. Use the arrows to adjust by 0.1 second. The player loops your selection when you finish editing.")
+                            TrimHelpButton(text: String(localized: "Drag either handle or type the Start and End times. Enter seconds, minutes:seconds, or hours:minutes:seconds, with optional tenths. Use the arrows to adjust by 0.1 second. The player loops your selection when you finish editing.", bundle: .localization))
                         }
                     }
                     // Primary rather than accent: accent text loses contrast on
@@ -79,7 +80,7 @@ struct TrimRangeSelector: View {
                     Text(Self.timeLabel(max(0, end - start)))
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
                         .foregroundStyle(AppTheme.textPrimary)
-                        .accessibilityLabel("Selected duration")
+                        .accessibilityLabel(String(localized: "Selected duration", bundle: .localization))
                         .accessibilityValue(Self.timeLabel(max(0, end - start)))
                 }
                 .accessibilityElement(children: .contain)
@@ -87,17 +88,17 @@ struct TrimRangeSelector: View {
                 Spacer(minLength: 12)
 
                 if editableTimes {
-                    TrimTimeField(title: "End", value: $end, alignment: .trailing, clamped: {
+                    TrimTimeField(endpoint: .end, value: $end, alignment: .trailing, clamped: {
                         TrimRangeMath.clampedEnd($0, start: start, bounds: bounds,
                                                  minimumSelection: minimumSelection)
                     }, onSeek: onSeek, onEditingChanged: onEditingChanged)
                 } else {
-                    endpointLabel("End", time: end, alignment: .trailing)
+                    endpointLabel(String(localized: "End", bundle: .localization), time: end, alignment: .trailing)
                 }
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Trim range")
+        .accessibilityLabel(String(localized: "Trim range", bundle: .localization))
     }
 
     private func trimHandle(isActive: Bool) -> some View {
@@ -211,7 +212,40 @@ struct TrimRangeSelector: View {
 }
 
 private struct TrimTimeField: View {
-    let title: String
+    enum Endpoint {
+        case start
+        case end
+
+        var title: String {
+            switch self {
+            case .start: return String(localized: "Start", bundle: .localization)
+            case .end: return String(localized: "End", bundle: .localization)
+            }
+        }
+
+        var inputAccessibilityLabel: String {
+            switch self {
+            case .start: return String(localized: "Trim start time", bundle: .localization)
+            case .end: return String(localized: "Trim end time", bundle: .localization)
+            }
+        }
+
+        var stepperAccessibilityLabel: String {
+            switch self {
+            case .start: return String(localized: "Adjust trim start by 0.1 second", bundle: .localization)
+            case .end: return String(localized: "Adjust trim end by 0.1 second", bundle: .localization)
+            }
+        }
+
+        var invalidAccessibilityLabel: String {
+            switch self {
+            case .start: return String(localized: "Invalid start time. Enter seconds or colon-separated time.", bundle: .localization)
+            case .end: return String(localized: "Invalid end time. Enter seconds or colon-separated time.", bundle: .localization)
+            }
+        }
+    }
+
+    let endpoint: Endpoint
     @Binding var value: Double
     var alignment: HorizontalAlignment = .leading
     let clamped: (Double) -> Double
@@ -223,10 +257,10 @@ private struct TrimTimeField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+            Text(endpoint.title).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                 .frame(width: 94, alignment: alignment == .trailing ? .trailing : .leading)
             HStack(spacing: 4) {
-                TrimEndpointInput(title: "Trim \(title.lowercased()) time", text: $draft,
+                TrimEndpointInput(title: endpoint.inputAccessibilityLabel, text: $draft,
                                   alignment: alignment == .trailing ? .right : .left,
                                   onEditingChanged: { editing in
                                       focused = editing
@@ -242,17 +276,17 @@ private struct TrimTimeField: View {
                                       invalid = false
                                   }, onAdjust: adjust)
                     .frame(width: 94, height: 22)
-                    .help("Seconds or colon-separated time; up and down adjust by 0.1 second")
-                Stepper(title, onIncrement: { adjust(0.1) }, onDecrement: { adjust(-0.1) })
+                    .help(String(localized: "Seconds or colon-separated time; up and down adjust by 0.1 second", bundle: .localization))
+                Stepper(endpoint.title, onIncrement: { adjust(0.1) }, onDecrement: { adjust(-0.1) })
                     .labelsHidden()
                     .controlSize(.mini)
-                    .accessibilityLabel("Adjust trim \(title.lowercased()) by 0.1 second")
+                    .accessibilityLabel(endpoint.stepperAccessibilityLabel)
             }
             if invalid {
-                Text("Enter a valid time")
+                Text("Enter a valid time", bundle: .localization)
                     .font(.system(size: 10))
                     .foregroundStyle(.orange)
-                    .accessibilityLabel("Invalid \(title.lowercased()) time. Enter seconds or colon-separated time.")
+                    .accessibilityLabel(endpoint.invalidAccessibilityLabel)
             }
         }
         .onAppear { draft = TrimTime.label(value) }
@@ -326,7 +360,7 @@ private struct TrimEndpointInput: NSViewRepresentable {
         field.focusRingType = .exterior
         field.delegate = context.coordinator
         field.setAccessibilityLabel(title)
-        field.setAccessibilityHelp("Seconds or colon-separated time; up and down adjust by 0.1 second")
+        field.setAccessibilityHelp(String(localized: "Seconds or colon-separated time; up and down adjust by 0.1 second", bundle: .localization))
         return field
     }
 

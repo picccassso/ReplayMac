@@ -1,14 +1,15 @@
 import Capture
+import Localization
 import SwiftUI
 
 extension SettingsView {
     var manageProfilesSheet: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Manage Profiles")
+                Text("Manage Profiles", bundle: .localization)
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
                 Spacer()
-                Button("Done") {
+                Button(String(localized: "Done", bundle: .localization)) {
                     isPresentingManageProfiles = false
                 }
                 .keyboardShortcut(.cancelAction)
@@ -30,30 +31,30 @@ extension SettingsView {
         Form {
             Section {
                 HStack(spacing: 8) {
-                    TextField("Profile name", text: $newProfileName)
+                    TextField(String(localized: "Profile name", bundle: .localization), text: $newProfileName)
                     Button {
                         saveCurrentSettingsAsProfile()
                     } label: {
-                        Label("Save Current", systemImage: "plus.circle.fill")
+                        Label(String(localized: "Save Current", bundle: .localization), systemImage: "plus.circle.fill")
                     }
                     .buttonStyle(AccentButtonStyle())
                     .disabled(newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
 
-                Toggle("Include current appearance theme", isOn: $includeThemeInProfile)
-                    .help("Saves your active Atmosphere, color scheme, surface style, and accent colors into this profile so applying the profile switches the app's look too.")
+                Toggle(String(localized: "Include current appearance theme", bundle: .localization), isOn: $includeThemeInProfile)
+                    .help(String(localized: "Saves your active Atmosphere, color scheme, surface style, and accent colors into this profile so applying the profile switches the app's look too.", bundle: .localization))
 
                 if AppSettings.isFeatureEnabled(.cameraOverlay) {
-                    Toggle("Include camera overlay settings", isOn: $includeCameraInProfile)
-                        .help("Saves the camera overlay toggle, camera, position, size, border, and resolution into this profile.")
+                    Toggle(String(localized: "Include camera overlay settings", bundle: .localization), isOn: $includeCameraInProfile)
+                        .help(String(localized: "Saves the camera overlay toggle, camera, position, size, border, and resolution into this profile.", bundle: .localization))
                 }
             } header: {
-                Text("Create")
+                Text("Create", bundle: .localization)
             }
 
             Section {
                 if captureProfiles.isEmpty {
-                    Text("No profiles saved yet.")
+                    Text("No profiles saved yet.", bundle: .localization)
                         .foregroundStyle(AppTheme.textSecondary)
                 } else {
                     List(selection: $selectedProfileID) {
@@ -76,14 +77,14 @@ extension SettingsView {
                     Button {
                         applySelectedProfile()
                     } label: {
-                        Label("Apply", systemImage: "checkmark.circle")
+                        Label(String(localized: "Apply", bundle: .localization), systemImage: "checkmark.circle")
                     }
                     .disabled(selectedProfile == nil)
 
                     Button {
                         overwriteSelectedProfile()
                     } label: {
-                        Label("Update From Current Settings", systemImage: "arrow.triangle.2.circlepath")
+                        Label(String(localized: "Update From Current Settings", bundle: .localization), systemImage: "arrow.triangle.2.circlepath")
                     }
                     .disabled(selectedProfile == nil)
 
@@ -92,36 +93,36 @@ extension SettingsView {
                     Button(role: .destructive) {
                         deleteSelectedProfile()
                     } label: {
-                        Label("Delete", systemImage: "trash")
+                        Label(String(localized: "Delete", bundle: .localization), systemImage: "trash")
                     }
                     .disabled(selectedProfile == nil)
                 }
             } header: {
-                Text("Saved Profiles")
+                Text("Saved Profiles", bundle: .localization)
             }
 
             if let selectedProfile {
                 Section {
                     HStack(spacing: 8) {
-                        TextField("Profile name", text: $selectedProfileNameDraft)
+                        TextField(String(localized: "Profile name", bundle: .localization), text: $selectedProfileNameDraft)
                         Button {
                             renameSelectedProfile()
                         } label: {
-                            Label("Rename", systemImage: "pencil")
+                            Label(String(localized: "Rename", bundle: .localization), systemImage: "pencil")
                         }
                         .disabled(!canRenameSelectedProfile)
                     }
 
-                    ProfileDetailRow(label: "Video", value: selectedProfile.videoDetail)
-                    ProfileDetailRow(label: "Capture", value: selectedProfile.captureDetail)
-                    ProfileDetailRow(label: "Audio", value: selectedProfile.audioDetail)
-                    ProfileDetailRow(label: "Camera", value: selectedProfile.cameraDetail)
-                    ProfileDetailRow(label: "Buffer", value: selectedProfile.bufferDetail)
+                    ProfileDetailRow(label: String(localized: "Video", bundle: .localization), value: selectedProfile.videoDetail)
+                    ProfileDetailRow(label: String(localized: "Capture", bundle: .localization), value: selectedProfile.captureDetail)
+                    ProfileDetailRow(label: String(localized: "Audio", bundle: .localization), value: selectedProfile.audioDetail)
+                    ProfileDetailRow(label: String(localized: "Camera", bundle: .localization), value: selectedProfile.cameraDetail)
+                    ProfileDetailRow(label: String(localized: "Buffer", bundle: .localization), value: selectedProfile.bufferDetail)
                     if let themeSnapshot = selectedProfile.themeSnapshot {
-                        ProfileDetailRow(label: "Theme", value: themeSnapshot.summary)
+                        ProfileDetailRow(label: String(localized: "Theme", bundle: .localization), value: themeSnapshot.summary)
                     }
                 } header: {
-                    Text("Selected Profile")
+                    Text("Selected Profile", bundle: .localization)
                 }
             }
 
@@ -164,7 +165,7 @@ extension SettingsView {
             AppSettings.logger.error("Saved capture profiles could not be decoded: \(String(describing: error), privacy: .public)")
             // Without this the tab just looks empty, and saving a new profile
             // would quietly replace the ones that failed to load.
-            profileErrorMessage = "Could not read saved profiles: \(error.localizedDescription)"
+            profileErrorMessage = String(localized: "Could not read saved profiles: \(error.localizedDescription)", bundle: .localization)
             captureProfiles = []
             return
         }
@@ -226,7 +227,7 @@ extension SettingsView {
             captureProfilesJSON = String(decoding: data, as: UTF8.self)
             profileErrorMessage = nil
         } catch {
-            profileErrorMessage = "Could not save profiles: \(error.localizedDescription)"
+            profileErrorMessage = String(localized: "Could not save profiles: \(error.localizedDescription)", bundle: .localization)
         }
     }
 
@@ -363,9 +364,9 @@ struct SettingsProfilesToolbarHost: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         if profiles.isEmpty {
-                            Text("No saved profiles")
+                            Text("No saved profiles", bundle: .localization)
                         } else {
-                            Section("Apply Profile") {
+                            Section(String(localized: "Apply Profile", bundle: .localization)) {
                                 ForEach(profiles) { profile in
                                     Toggle(
                                         profile.name,
@@ -380,13 +381,13 @@ struct SettingsProfilesToolbarHost: View {
 
                         Divider()
 
-                        Button("Manage Profiles…") {
+                        Button(String(localized: "Manage Profiles…", bundle: .localization)) {
                             onManageProfiles()
                         }
                     } label: {
-                        Label("Profiles", systemImage: "rectangle.stack.badge.play")
+                        Label(String(localized: "Profiles", bundle: .localization), systemImage: "rectangle.stack.badge.play")
                     }
-                    .help("Apply a saved capture profile or manage profiles")
+                    .help(String(localized: "Apply a saved capture profile or manage profiles", bundle: .localization))
                 }
             }
     }
@@ -415,41 +416,47 @@ private extension CaptureProfile {
 
     var captureDetail: String {
         if captureModeRawValue == CaptureMode.dualSideBySide.rawValue {
-            return "Dual display · \(dualCaptureSaveModeRawValue)"
+            return String(localized: "Dual display · \(dualCaptureSaveModeRawValue)", bundle: .localization)
         }
-        return "Single display"
+        return String(localized: "Single display", bundle: .localization)
     }
 
     var audioDetail: String {
         let system: String
         if !captureSystemAudio {
-            system = "Off"
+            system = String(localized: "Off", bundle: .localization)
         } else if perAppAudioEnabled {
-            system = "Selected app"
+            system = String(localized: "Selected app", bundle: .localization)
         } else if let muted = mutedAudioAppBundleIDs, !muted.isEmpty {
-            system = "All apps (\(muted.count) muted)"
+            system = String(localized: "All apps (\(muted.count) muted)", bundle: .localization)
         } else {
-            system = "All apps"
+            system = String(localized: "All apps", bundle: .localization)
         }
-        let mic = captureMicrophone ? "Mic on" : "Mic off"
-        let merge = (mergeAudioTracks ?? true) ? "Merged" : "Separate tracks"
+        let mic = captureMicrophone
+            ? String(localized: "Mic on", bundle: .localization)
+            : String(localized: "Mic off", bundle: .localization)
+        let merge = (mergeAudioTracks ?? true)
+            ? String(localized: "Merged", bundle: .localization)
+            : String(localized: "Separate tracks", bundle: .localization)
         return "\(system) · \(mic) · \(merge)"
     }
 
     var bufferDetail: String {
-        let longBuffer = longBufferEnabled ? "\(longBufferDurationMinutes)m long buffer" : "Long buffer off"
-        return "\(Int(memoryCapMB)) MB cap · queue \(queueDepth) · \(longBuffer)"
+        let longBuffer = longBufferEnabled
+            ? String(localized: "\(longBufferDurationMinutes)m long buffer", bundle: .localization)
+            : String(localized: "Long buffer off", bundle: .localization)
+        return String(localized: "\(Int(memoryCapMB)) MB cap · queue \(queueDepth) · \(longBuffer)", bundle: .localization)
     }
 
     var cameraDetail: String {
-        guard let cameraOverlayEnabled else { return "Not included" }
-        if !cameraOverlayEnabled { return "Camera off" }
-        var parts = ["Camera on"]
+        guard let cameraOverlayEnabled else { return String(localized: "Not included", bundle: .localization) }
+        if !cameraOverlayEnabled { return String(localized: "Camera off", bundle: .localization) }
+        var parts = [String(localized: "Camera on", bundle: .localization)]
         if let cameraPosition { parts.append(cameraPosition) }
         if let cameraSize { parts.append(cameraSize) }
         if let cameraResolution { parts.append(cameraResolution) }
-        if let cameraBorderEnabled, !cameraBorderEnabled { parts.append("no border") }
-        if let cameraDeviceID, !cameraDeviceID.isEmpty { parts.append("specific camera") }
+        if let cameraBorderEnabled, !cameraBorderEnabled { parts.append(String(localized: "no border", bundle: .localization)) }
+        if let cameraDeviceID, !cameraDeviceID.isEmpty { parts.append(String(localized: "specific camera", bundle: .localization)) }
         return parts.joined(separator: " · ")
     }
 }

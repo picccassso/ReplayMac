@@ -1,4 +1,5 @@
 import Foundation
+import Localization
 
 public enum SavedClipKind: Sendable {
     case replay
@@ -12,10 +13,10 @@ public enum SavedClipKind: Sendable {
 
     public var title: String {
         switch self {
-        case .replay: "Replay"
-        case .extendedReplay: "Extended replay"
-        case .session: "Session"
-        case .screenshot: "Screenshot"
+        case .replay: String(localized: "Replay", bundle: .localization)
+        case .extendedReplay: String(localized: "Extended replay", bundle: .localization)
+        case .session: String(localized: "Session", bundle: .localization)
+        case .screenshot: String(localized: "Screenshot", bundle: .localization)
         }
     }
 }

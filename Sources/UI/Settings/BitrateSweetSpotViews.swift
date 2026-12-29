@@ -1,5 +1,6 @@
 import SwiftUI
 import Defaults
+import Localization
 
 /// Tinted zone drawn behind the Bitrate slider over the sweet spot range.
 struct BitrateSweetSpotBand: View {
@@ -89,6 +90,6 @@ struct BitrateCostHint: View {
             memoryCapMB: memoryCapMB
         )
         let buffer = ReplayMemoryEstimate.formatDuration(bufferDurationSeconds)
-        return "~\(perMinute)/min · ~\(estimate.formattedRequired) in memory (\(buffer) buffer)"
+        return String(localized: "~\(perMinute)/min · ~\(estimate.formattedRequired) in memory (\(buffer) buffer)", bundle: .localization)
     }
 }

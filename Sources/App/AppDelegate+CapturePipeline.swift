@@ -8,6 +8,7 @@ import Capture
 import Defaults
 import Encode
 import Feedback
+import Localization
 import Save
 import UI
 
@@ -44,8 +45,8 @@ extension AppDelegate {
                 guard let self else { return }
                 capturePipelineLogger.error("Camera capture error: \(String(describing: error), privacy: .public)")
                 NotificationManager.shared.showOperationalNotification(
-                    title: "Camera Overlay Unavailable",
-                    body: "Recording continues without the camera overlay. \(error.localizedDescription)"
+                    title: String(localized: "Camera Overlay Unavailable", bundle: .localization),
+                    body: String(localized: "Recording continues without the camera overlay. \(error.localizedDescription)", bundle: .localization)
                 )
             }
         }
@@ -154,8 +155,8 @@ extension AppDelegate {
                         // The overlay is optional: recording continues without it.
                         capturePipelineLogger.error("Failed to start camera capture: \(String(describing: error), privacy: .public)")
                         NotificationManager.shared.showOperationalNotification(
-                            title: "Camera Unavailable",
-                            body: "Recording continues without the camera overlay. \(error.localizedDescription)"
+                            title: String(localized: "Camera Unavailable", bundle: .localization),
+                            body: String(localized: "Recording continues without the camera overlay. \(error.localizedDescription)", bundle: .localization)
                         )
                     }
                 }
@@ -196,8 +197,8 @@ extension AppDelegate {
                         )
                     } catch {
                         NotificationManager.shared.showOperationalNotification(
-                            title: "Per-App Audio Unavailable",
-                            body: "No system audio will be captured for this session. \(error.localizedDescription)"
+                            title: String(localized: "Per-App Audio Unavailable", bundle: .localization),
+                            body: String(localized: "No system audio will be captured for this session. \(error.localizedDescription)", bundle: .localization)
                         )
                         useFilteredSystemAudio = false
                         captureSystemAudioForSession = false
@@ -340,7 +341,7 @@ extension AppDelegate {
                     } catch {
                         capturePipelineLogger.error("Failed to start mic capture: \(String(describing: error), privacy: .public)")
                         NotificationManager.shared.showOperationalNotification(
-                            title: "Microphone Unavailable",
+                            title: String(localized: "Microphone Unavailable", bundle: .localization),
                             body: error.localizedDescription
                         )
                     }
@@ -615,16 +616,16 @@ extension AppDelegate {
 
         if AppSettings.longBufferEnabled && separateDualSave {
             NotificationManager.shared.showOperationalNotification(
-                title: "Long Buffer Disabled",
-                body: "Extended replay is not available while dual display clips are saved as separate files."
+                title: String(localized: "Long Buffer Disabled", bundle: .localization),
+                body: String(localized: "Extended replay is not available while dual display clips are saved as separate files.", bundle: .localization)
             )
         }
 
         // Session recording uses the primary/composited stream only.
         if isSessionRecording && separateDualSave {
             NotificationManager.shared.showOperationalNotification(
-                title: "Session Recording Stopped",
-                body: "Session recording can’t continue while dual display clips are saved as separate files. Saving what was captured…"
+                title: String(localized: "Session Recording Stopped", bundle: .localization),
+                body: String(localized: "Session recording can’t continue while dual display clips are saved as separate files. Saving what was captured…", bundle: .localization)
             )
             await stopSessionRecording(userInitiated: false)
         }
@@ -754,8 +755,8 @@ extension AppDelegate {
     func beginRecoverableCaptureInterruption(reason: String) {
         guard AppSettings.resumeRecordingAfterWake else {
             NotificationManager.shared.showOperationalNotification(
-                title: "Recording Paused",
-                body: "macOS interrupted screen capture. Choose Start Replay Buffer to continue."
+                title: String(localized: "Recording Paused", bundle: .localization),
+                body: String(localized: "macOS interrupted screen capture. Choose Start Replay Buffer to continue.", bundle: .localization)
             )
             stopCapturePipeline()
             return
@@ -858,9 +859,10 @@ extension AppDelegate {
                 self.shouldResumeCaptureAfterInterruption = false
                 self.captureRecoveryAttempts = 0
                 captureRecoveryLogger.info("Capture recovery succeeded after \(reason, privacy: .public)")
+                let localizedReason = Self.localizedRecoveryReason(reason)
                 NotificationManager.shared.showOperationalNotification(
-                    title: "Recording Resumed",
-                    body: "\(AppBranding.name) resumed recording after \(reason)."
+                    title: String(localized: "Recording Resumed", bundle: .localization),
+                    body: String(localized: "\(AppBranding.name) resumed recording after \(localizedReason).", bundle: .localization)
                 )
             } else {
                 self.captureRecoveryAttempts += 1
@@ -872,11 +874,50 @@ extension AppDelegate {
                 shouldRetry = self.captureRecoveryAttempts < CaptureRecoveryPolicy.maximumAttempts
                 if !shouldRetry {
                     NotificationManager.shared.showOperationalNotification(
-                        title: "Recording Could Not Resume",
-                        body: "\(AppBranding.name) could not restore screen capture automatically. Choose Start Replay Buffer to try again."
+                        title: String(localized: "Recording Could Not Resume", bundle: .localization),
+                        body: String(localized: "\(AppBranding.name) could not restore screen capture automatically. Choose Start Replay Buffer to try again.", bundle: .localization)
                     )
                 }
             }
+        }
+    }
+
+    private static func localizedRecoveryReason(_ reason: String) -> String {
+        switch reason {
+        case "system sleep":
+            return String(localized: "system sleep", bundle: .localization)
+        case "system wake":
+            return String(localized: "system wake", bundle: .localization)
+        case "screens sleeping":
+            return String(localized: "screens sleeping", bundle: .localization)
+        case "screen wake":
+            return String(localized: "screen wake", bundle: .localization)
+        case "session resigned active":
+            return String(localized: "session resigned active", bundle: .localization)
+        case "session reactivated":
+            return String(localized: "session reactivated", bundle: .localization)
+        case "capture watchdog":
+            return String(localized: "capture watchdog", bundle: .localization)
+        case "captured display went offline":
+            return String(localized: "captured display went offline", bundle: .localization)
+        case "ScreenCaptureKit system stop":
+            return String(localized: "ScreenCaptureKit system stop", bundle: .localization)
+        case "display became unavailable":
+            return String(localized: "display became unavailable", bundle: .localization)
+        case "display changed during sleep or session transition":
+            return String(localized: "display changed during sleep or session transition", bundle: .localization)
+        default:
+            let unexpectedPrefix = "unexpected stream stop: "
+            if reason.hasPrefix(unexpectedPrefix) {
+                let detail = String(reason.dropFirst(unexpectedPrefix.count))
+                return String(localized: "unexpected stream stop: \(detail)", bundle: .localization)
+            }
+            let transitionPrefix = "stream stopped during sleep or session transition: "
+            if reason.hasPrefix(transitionPrefix) {
+                let detail = String(reason.dropFirst(transitionPrefix.count))
+                return String(localized: "stream stopped during sleep or session transition: \(detail)", bundle: .localization)
+            }
+            return reason
         }
     }
 

@@ -1,6 +1,7 @@
 import Foundation
 @preconcurrency import AVFoundation
 @preconcurrency import CoreMedia
+import Localization
 import os.log
 
 public enum CompositionRemuxError: LocalizedError {
@@ -15,19 +16,23 @@ public enum CompositionRemuxError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .noTracks:
-            return "The recording has no tracks to write."
+            return String(localized: "The recording has no tracks to write.", bundle: .localization)
         case .cannotAddReaderOutput(let label):
-            return "Unable to read the \(label) track of the recording."
+            return String(localized: "Unable to read the \(label) track of the recording.", bundle: .localization)
         case .cannotAddWriterInput(let label):
-            return "Unable to write the \(label) track of the recording."
+            return String(localized: "Unable to write the \(label) track of the recording.", bundle: .localization)
         case .cannotStartReading(let error):
-            return "Unable to read the recording: \(error?.localizedDescription ?? "unknown")"
+            let detail = error?.localizedDescription ?? String(localized: "unknown", bundle: .localization)
+            return String(localized: "Unable to read the recording: \(detail)", bundle: .localization)
         case .cannotStartWriting(let error):
-            return "Unable to write the recording: \(error?.localizedDescription ?? "unknown")"
+            let detail = error?.localizedDescription ?? String(localized: "unknown", bundle: .localization)
+            return String(localized: "Unable to write the recording: \(detail)", bundle: .localization)
         case .appendFailed(let label, let error):
-            return "Failed writing the \(label) track: \(error?.localizedDescription ?? "unknown")"
+            let detail = error?.localizedDescription ?? String(localized: "unknown", bundle: .localization)
+            return String(localized: "Failed writing the \(label) track: \(detail)", bundle: .localization)
         case .writeFailed(let error):
-            return "Failed finishing the recording: \(error?.localizedDescription ?? "unknown")"
+            let detail = error?.localizedDescription ?? String(localized: "unknown", bundle: .localization)
+            return String(localized: "Failed finishing the recording: \(detail)", bundle: .localization)
         }
     }
 }

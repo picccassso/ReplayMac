@@ -1,4 +1,5 @@
 import AppKit
+import Localization
 import Save
 
 struct ClipRow: Identifiable {
@@ -45,7 +46,9 @@ struct ClipRow: Identifiable {
             : userMetadata.displayName
     }
     var tagsLabel: String {
-        userMetadata.tags.isEmpty ? "No tags" : userMetadata.tags.joined(separator: ", ")
+        userMetadata.tags.isEmpty
+            ? String(localized: "No tags", bundle: .localization)
+            : userMetadata.tags.joined(separator: ", ")
     }
     var searchText: String {
         ([displayTitle, fileName, userMetadata.notes] + userMetadata.tags).joined(separator: " ")

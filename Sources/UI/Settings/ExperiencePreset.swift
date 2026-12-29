@@ -1,6 +1,7 @@
 import Capture
 import Defaults
 import Foundation
+import Localization
 
 /// Functional areas that can be toggled independently or grouped into
 /// curated experience presets.
@@ -22,54 +23,54 @@ public enum FeatureModule: String, CaseIterable, Codable, Identifiable, Sendable
     public var title: String {
         switch self {
         case .sessionRecording:
-            return "Session Recording"
+            return String(localized: "Session Recording", bundle: .localization)
         case .autoRecordGames:
-            return "Auto-Record Games"
+            return String(localized: "Auto-Record Games", bundle: .localization)
         case .audioMixing:
-            return "Audio Mixing & App Mute"
+            return String(localized: "Audio Mixing & App Mute", bundle: .localization)
         case .appearance:
-            return "Appearance & Themes"
+            return String(localized: "Appearance & Themes", bundle: .localization)
         case .quickSaveAndThumbnail:
-            return "Quick-Save Presets & Thumbnail"
+            return String(localized: "Quick-Save Presets & Thumbnail", bundle: .localization)
         case .extendedReplay:
-            return "Extended Replay Buffer"
+            return String(localized: "Extended Replay Buffer", bundle: .localization)
         case .proVideo:
-            return "Pro Video & Dual Display"
+            return String(localized: "Pro Video & Dual Display", bundle: .localization)
         case .cameraOverlay:
-            return "Camera Overlay"
+            return String(localized: "Camera Overlay", bundle: .localization)
         case .captureProfiles:
-            return "Capture Profiles"
+            return String(localized: "Capture Profiles", bundle: .localization)
         case .companion:
-            return "iPhone Companion"
+            return String(localized: "iPhone Companion", bundle: .localization)
         case .systemAndFileTuning:
-            return "System & File Tuning"
+            return String(localized: "System & File Tuning", bundle: .localization)
         }
     }
 
     public var detail: String {
         switch self {
         case .sessionRecording:
-            return "Record continuously from start to stop into a single MP4."
+            return String(localized: "Record continuously from start to stop into a single MP4.", bundle: .localization)
         case .autoRecordGames:
-            return "Start buffering automatically when games launch and stop when they close."
+            return String(localized: "Start buffering automatically when games launch and stop when they close.", bundle: .localization)
         case .audioMixing:
-            return "Volume sliders, microphone picker, per-app routing, and app muting."
+            return String(localized: "Volume sliders, microphone picker, per-app routing, and app muting.", bundle: .localization)
         case .appearance:
-            return "Custom atmospheres, accent colours, dual-tone styles, and surfaces."
+            return String(localized: "Custom atmospheres, accent colours, dual-tone styles, and surfaces.", bundle: .localization)
         case .quickSaveAndThumbnail:
-            return "15s and 60s quick-save hotkeys plus a floating thumbnail after saving."
+            return String(localized: "15s and 60s quick-save hotkeys plus a floating thumbnail after saving.", bundle: .localization)
         case .extendedReplay:
-            return "Keep a rolling 5–30 minute buffer on disk for longer sessions."
+            return String(localized: "Keep a rolling 5–30 minute buffer on disk for longer sessions.", bundle: .localization)
         case .proVideo:
-            return "Codec selection, manual bitrate, HDR, and dual-display capture."
+            return String(localized: "Codec selection, manual bitrate, HDR, and dual-display capture.", bundle: .localization)
         case .cameraOverlay:
-            return "Add your webcam to recordings, with its own hotkey and Home control."
+            return String(localized: "Add your webcam to recordings, with its own hotkey and Home control.", bundle: .localization)
         case .captureProfiles:
-            return "Save and switch between named recording and encoder configurations."
+            return String(localized: "Save and switch between named recording and encoder configurations.", bundle: .localization)
         case .companion:
-            return "Trigger clips and control recording from your iPhone over local Wi-Fi."
+            return String(localized: "Trigger clips and control recording from your iPhone over local Wi-Fi.", bundle: .localization)
         case .systemAndFileTuning:
-            return "Custom filename templates, buffer memory caps, and capture queue depth."
+            return String(localized: "Custom filename templates, buffer memory caps, and capture queue depth.", bundle: .localization)
         }
     }
 
@@ -124,7 +125,20 @@ public enum FeatureCategory: String, CaseIterable, Identifiable, Sendable {
     case advanced = "Advanced & Ecosystem"
 
     public var id: String { rawValue }
-    public var title: String { rawValue }
+    public var title: String {
+        switch self {
+        case .appearance:
+            return String(localized: "Interface & Themes", bundle: .localization)
+        case .video:
+            return String(localized: "Video & Recording", bundle: .localization)
+        case .audio:
+            return String(localized: "Audio & Mixing", bundle: .localization)
+        case .automations:
+            return String(localized: "Shortcuts & Automations", bundle: .localization)
+        case .advanced:
+            return String(localized: "Advanced & Ecosystem", bundle: .localization)
+        }
+    }
 
     public var icon: String {
         switch self {
@@ -144,15 +158,15 @@ public enum FeatureCategory: String, CaseIterable, Identifiable, Sendable {
     public var subtitle: String {
         switch self {
         case .appearance:
-            return "Personalise atmospheres, accent colours, and window surfaces."
+            return String(localized: "Personalise atmospheres, accent colours, and window surfaces.", bundle: .localization)
         case .video:
-            return "Continuous recording, extended disk buffers, camera overlay, and pro encoding."
+            return String(localized: "Continuous recording, extended disk buffers, camera overlay, and pro encoding.", bundle: .localization)
         case .audio:
-            return "Per-app audio routing, volume sliders, and microphone controls."
+            return String(localized: "Per-app audio routing, volume sliders, and microphone controls.", bundle: .localization)
         case .automations:
-            return "Automatic game detection, quick-save hotkeys, and floating thumbnails."
+            return String(localized: "Automatic game detection, quick-save hotkeys, and floating thumbnails.", bundle: .localization)
         case .advanced:
-            return "iPhone remote control, saved capture profiles, and system tuning."
+            return String(localized: "iPhone remote control, saved capture profiles, and system tuning.", bundle: .localization)
         }
     }
 }
@@ -171,39 +185,30 @@ public enum ExperiencePreset: String, CaseIterable, Identifiable, Sendable, Defa
     public var title: String {
         switch self {
         case .simple:
-            return "Simple"
+            return String(localized: "Simple", bundle: .localization)
         case .balanced:
-            return "Balanced"
+            return String(localized: "Balanced", bundle: .localization)
         case .full:
-            return "Full"
+            return String(localized: "Full", bundle: .localization)
         case .custom:
-            return "Custom"
+            return String(localized: "Custom", bundle: .localization)
         }
     }
 
     public var badgeText: String {
-        switch self {
-        case .simple:
-            return "Simple"
-        case .balanced:
-            return "Balanced"
-        case .full:
-            return "Full"
-        case .custom:
-            return "Custom"
-        }
+        title
     }
 
     public var subtitle: String {
         switch self {
         case .simple:
-            return "Just clipping with custom themes. Minimal menus, clean settings, and zero clutter."
+            return String(localized: "Just clipping with custom themes. Minimal menus, clean settings, and zero clutter.", bundle: .localization)
         case .balanced:
-            return "Essential power tools: session recording, themes, and game auto-record."
+            return String(localized: "Essential power tools: session recording, themes, and game auto-record.", bundle: .localization)
         case .full:
-            return "Every feature unlocked: extended replay, pro encoding, companion, and profiles."
+            return String(localized: "Every feature unlocked: extended replay, pro encoding, companion, and profiles.", bundle: .localization)
         case .custom:
-            return "Tailored combination of modules configured to your exact liking."
+            return String(localized: "Tailored combination of modules configured to your exact liking.", bundle: .localization)
         }
     }
 

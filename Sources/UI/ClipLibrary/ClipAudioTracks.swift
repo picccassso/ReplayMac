@@ -1,6 +1,7 @@
 // @preconcurrency: Swift 6.1 (still served by GitHub's macos-latest runners)
 // rejects loadTracks' non-Sendable [AVAssetTrack] result; 6.3 accepts it.
 @preconcurrency import AVFoundation
+import Localization
 
 /// An audio track a clip player can solo, identified by its persistent track
 /// ID in the file. `allTracksID` is a sentinel for "play every track".
@@ -27,9 +28,9 @@ enum ClipAudioTracks {
 
     private static func label(forTrackAt index: Int) -> String {
         switch index {
-        case 0: return "System Audio"
-        case 1: return "Microphone"
-        default: return "Track \(index + 1)"
+        case 0: return String(localized: "System Audio", bundle: .localization)
+        case 1: return String(localized: "Microphone", bundle: .localization)
+        default: return String(localized: "Track \(index + 1)", bundle: .localization)
         }
     }
 

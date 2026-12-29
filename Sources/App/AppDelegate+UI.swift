@@ -2,6 +2,7 @@ import Branding
 import Capture
 import Cocoa
 import Feedback
+import Localization
 import SwiftUI
 import UI
 import Defaults
@@ -361,7 +362,7 @@ extension AppDelegate {
                 self?.completeOnboarding()
             })
             let window = NSWindow(contentViewController: hostingController)
-            window.title = "Welcome to \(AppBranding.name)"
+            window.title = String(localized: "Welcome to \(AppBranding.name)", bundle: .localization)
             // Setup establishes the user-selected output location required by
             // the sandbox, so it cannot be dismissed before completion.
             window.styleMask = [.titled, .fullSizeContentView]
@@ -408,8 +409,8 @@ extension AppDelegate {
         guard !resolution.accepted.isEmpty else {
             if resolution.skippedCount > 0 {
                 NotificationManager.shared.showOperationalNotification(
-                    title: "Could Not Open Item",
-                    body: "\(AppBranding.name) can open MP4, MOV, and M4V video files."
+                    title: String(localized: "Could Not Open Item", bundle: .localization),
+                    body: String(localized: "\(AppBranding.name) can open MP4, MOV, and M4V video files.", bundle: .localization)
                 )
             }
             updateActivationPolicy()
@@ -419,9 +420,12 @@ extension AppDelegate {
             openClipEditor(url)
         }
         if resolution.truncatedCount > 0 {
+            let skippedBody = resolution.truncatedCount == 1
+                ? String(localized: "Skipped 1 additional file to keep memory usage steady.", bundle: .localization)
+                : String(localized: "Skipped \(resolution.truncatedCount) additional files to keep memory usage steady.", bundle: .localization)
             NotificationManager.shared.showOperationalNotification(
-                title: "Opened First \(resolution.accepted.count) Videos",
-                body: "Skipped \(resolution.truncatedCount) additional file\(resolution.truncatedCount == 1 ? "" : "s") to keep memory usage steady."
+                title: String(localized: "Opened First \(resolution.accepted.count) Videos", bundle: .localization),
+                body: skippedBody
             )
         }
     }
@@ -431,8 +435,8 @@ extension AppDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
-        panel.title = "Open Video in Trim & Export"
-        panel.prompt = "Open"
+        panel.title = String(localized: "Open Video in Trim & Export", bundle: .localization)
+        panel.prompt = String(localized: "Open", bundle: .localization)
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true

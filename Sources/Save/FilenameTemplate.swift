@@ -1,5 +1,6 @@
 import Branding
 import Foundation
+import Localization
 
 /// Resolves a user-defined clip file-name template into a safe base name.
 ///
@@ -19,11 +20,13 @@ public enum FilenameTemplate {
     public static let defaultTimeFormat = "HH-mm-ss"
 
     /// Tokens shown in Settings, paired with a short description.
-    public static let tokens: [(token: String, description: String)] = [
-        ("{app}", "Foreground app name"),
-        ("{date}", "Date, in the format chosen below"),
-        ("{time}", "Time, in the format chosen below")
-    ]
+    public static var tokens: [(token: String, description: String)] {
+        [
+            ("{app}", String(localized: "Foreground app name", bundle: .localization)),
+            ("{date}", String(localized: "Date, in the format chosen below", bundle: .localization)),
+            ("{time}", String(localized: "Time, in the format chosen below", bundle: .localization))
+        ]
+    }
 
     /// Selectable `{date}` formats. Each stores a `DateFormatter` pattern; the UI
     /// shows a live example so users never have to know pattern syntax.

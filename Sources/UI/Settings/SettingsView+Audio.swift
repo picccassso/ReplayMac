@@ -2,6 +2,7 @@ import Branding
 import SwiftUI
 import Audio
 import Defaults
+import Localization
 
 extension SettingsView {
     var systemAudioModeBinding: Binding<SystemAudioMode> {
@@ -59,19 +60,19 @@ extension SettingsView {
     @ViewBuilder
     private var simpleAudioContent: some View {
         Section {
-            Toggle("Record system audio", isOn: $captureSystemAudio)
-            Text("Includes game and application sound in your clips.")
+            Toggle(String(localized: "Record system audio", bundle: .localization), isOn: $captureSystemAudio)
+            Text("Includes game and application sound in your clips.", bundle: .localization)
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
 
-            Toggle("Capture microphone", isOn: $captureMicrophone)
-            Text("Includes your voice. macOS will ask for microphone permission when recording starts.")
+            Toggle(String(localized: "Capture microphone", bundle: .localization), isOn: $captureMicrophone)
+            Text("Includes your voice. macOS will ask for microphone permission when recording starts.", bundle: .localization)
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
         } header: {
-            Text("Audio Sources")
+            Text("Audio Sources", bundle: .localization)
         } footer: {
-            Text("Volume sliders, mic device selection, and per-app audio routing can be enabled in App Experience → Customise Features.")
+            Text("Volume sliders, mic device selection, and per-app audio routing can be enabled in App Experience → Customise Features.", bundle: .localization)
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
         }
@@ -80,7 +81,7 @@ extension SettingsView {
     @ViewBuilder
     private var fullAudioContent: some View {
         Section {
-            Picker("System audio", selection: systemAudioModeBinding) {
+            Picker(String(localized: "System audio", bundle: .localization), selection: systemAudioModeBinding) {
                 ForEach(SystemAudioMode.allCases) { mode in
                     Text(mode.title).tag(mode)
                 }
@@ -89,13 +90,13 @@ extension SettingsView {
             if systemAudioModeBinding.wrappedValue == .selectedApp {
                 if audioApplications.isEmpty {
                     HStack {
-                        Text("Audio app")
+                        Text("Audio app", bundle: .localization)
                         Spacer()
-                        Text("No capturable apps detected")
+                        Text("No capturable apps detected", bundle: .localization)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 } else {
-                    Picker("Audio app", selection: $perAppAudioBundleID) {
+                    Picker(String(localized: "Audio app", bundle: .localization), selection: $perAppAudioBundleID) {
                         ForEach(audioApplications) { app in
                             Text(app.name).tag(app.bundleID)
                         }
@@ -109,17 +110,17 @@ extension SettingsView {
                 mutedApplicationsSubSection
             }
 
-            Toggle("Capture microphone", isOn: $captureMicrophone)
-            Toggle("Merge audio tracks", isOn: $mergeAudioTracks)
-            Label("Combines system audio and microphone into one track for sharing. Turn off for separate tracks in editors.", systemImage: "info.circle")
+            Toggle(String(localized: "Capture microphone", bundle: .localization), isOn: $captureMicrophone)
+            Toggle(String(localized: "Merge audio tracks", bundle: .localization), isOn: $mergeAudioTracks)
+            Label(String(localized: "Combines system audio and microphone into one track for sharing. Turn off for separate tracks in editors.", bundle: .localization), systemImage: "info.circle")
                 .foregroundStyle(AppTheme.textSecondary)
                 .font(.system(size: 12, design: .rounded))
-            Toggle("Exclude \(AppBranding.name) audio", isOn: $excludeOwnAppAudio)
+            Toggle(String(localized: "Exclude \(AppBranding.name) audio", bundle: .localization), isOn: $excludeOwnAppAudio)
                 .disabled(systemAudioModeBinding.wrappedValue == .off)
         } header: {
-            Text("Sources")
+            Text("Sources", bundle: .localization)
         } footer: {
-            Text("Audio source changes apply automatically.")
+            Text("Audio source changes apply automatically.", bundle: .localization)
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
         }
@@ -127,22 +128,28 @@ extension SettingsView {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("System audio volume")
+                    Text("System audio volume", bundle: .localization)
                     Spacer()
                     Button {
                         isSystemAudioMuted.toggle()
                     } label: {
                         Label(
-                            isSystemAudioMuted ? "Muted" : "Mute",
+                            isSystemAudioMuted
+                                ? String(localized: "Muted", bundle: .localization)
+                                : String(localized: "Mute", bundle: .localization),
                             systemImage: isSystemAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
                         )
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(isSystemAudioMuted ? AppTheme.danger : AppTheme.textSecondary)
                     }
                     .buttonStyle(.plain)
-                    .help(isSystemAudioMuted ? "Unmute system audio" : "Mute system audio")
+                    .help(isSystemAudioMuted
+                        ? String(localized: "Unmute system audio", bundle: .localization)
+                        : String(localized: "Mute system audio", bundle: .localization))
 
-                    Text(isSystemAudioMuted ? "Muted (\(Self.percent(systemAudioVolume))%)" : "\(Self.percent(systemAudioVolume))%")
+                    Text(isSystemAudioMuted
+                        ? String(localized: "Muted (\(Self.percent(systemAudioVolume))%)", bundle: .localization)
+                        : "\(Self.percent(systemAudioVolume))%")
                         .foregroundStyle(isSystemAudioMuted ? AppTheme.danger : AppTheme.accent)
                         .fontWeight(.semibold)
                 }
@@ -154,69 +161,75 @@ extension SettingsView {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Microphone volume")
+                    Text("Microphone volume", bundle: .localization)
                     Spacer()
                     Button {
                         isMicrophoneMuted.toggle()
                     } label: {
                         Label(
-                            isMicrophoneMuted ? "Muted" : "Mute",
+                            isMicrophoneMuted
+                                ? String(localized: "Muted", bundle: .localization)
+                                : String(localized: "Mute", bundle: .localization),
                             systemImage: isMicrophoneMuted ? "mic.slash.fill" : "mic.fill"
                         )
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(isMicrophoneMuted ? AppTheme.danger : AppTheme.textSecondary)
                     }
                     .buttonStyle(.plain)
-                    .help(isMicrophoneMuted ? "Unmute microphone" : "Mute microphone")
+                    .help(isMicrophoneMuted
+                        ? String(localized: "Unmute microphone", bundle: .localization)
+                        : String(localized: "Mute microphone", bundle: .localization))
 
-                    Text(isMicrophoneMuted ? "Muted (\(Self.percent(microphoneVolume))%)" : "\(Self.percent(microphoneVolume))%")
+                    Text(isMicrophoneMuted
+                        ? String(localized: "Muted (\(Self.percent(microphoneVolume))%)", bundle: .localization)
+                        : "\(Self.percent(microphoneVolume))%")
                         .foregroundStyle(isMicrophoneMuted ? AppTheme.danger : AppTheme.accent)
                         .fontWeight(.semibold)
                 }
                 Slider(value: $microphoneVolume, in: 0...AppSettings.maximumMicrophoneVolume, step: 0.05)
                     .tint(isMicrophoneMuted ? AppTheme.danger : AppTheme.accent)
                 LiveAudioLevelMeter(source: .microphone, isEnabled: captureMicrophone && !isMicrophoneMuted)
-                Text("Above 100% boosts a quiet microphone so your voice can keep up with game audio. Loud moments are held back so they don't distort.")
+                Text("Above 100% boosts a quiet microphone so your voice can keep up with game audio. Loud moments are held back so they don't distort.", bundle: .localization)
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
             }
             .disabled(!captureMicrophone)
         } header: {
-            Text("Levels")
+            Text("Levels", bundle: .localization)
         }
 
         Section {
             if microphones.isEmpty {
                 HStack {
-                    Text("Mic device")
+                    Text("Mic device", bundle: .localization)
                     Spacer()
-                    Text("No microphones detected")
+                    Text("No microphones detected", bundle: .localization)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
             } else {
-                Picker("Mic device", selection: $microphoneID) {
+                Picker(String(localized: "Mic device", bundle: .localization), selection: $microphoneID) {
                     ForEach(microphones) { microphone in
                         Text(microphone.name).tag(microphone.id)
                     }
                 }
 
-                Label("Changing mic restarts the mic track; recording continues.", systemImage: "info.circle")
+                Label(String(localized: "Changing mic restarts the mic track; recording continues.", bundle: .localization), systemImage: "info.circle")
                     .foregroundStyle(AppTheme.textSecondary)
                     .font(.system(size: 12, design: .rounded))
             }
         } header: {
-            Text("Microphone")
+            Text("Microphone", bundle: .localization)
         }
     }
 
     private var mutedApplicationsSubSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text("Muted Applications")
+                Text("Muted Applications", bundle: .localization)
                     .font(.subheadline.weight(.medium))
                 Spacer()
                 if !mutedAudioAppBundleIDs.isEmpty {
-                    Button("Unmute All") {
+                    Button(String(localized: "Unmute All", bundle: .localization)) {
                         AppSettings.unmuteAllAudioApps()
                     }
                     .buttonStyle(.link)
@@ -225,7 +238,7 @@ extension SettingsView {
                 Menu {
                     let running = addableMutedAudioApps()
                     if !running.isEmpty {
-                        Section("Running Applications") {
+                        Section(String(localized: "Running Applications", bundle: .localization)) {
                             ForEach(running) { app in
                                 Button(app.name) {
                                     AppSettings.muteAudioApp(app.bundleID)
@@ -234,19 +247,19 @@ extension SettingsView {
                         }
                     }
                     Section {
-                        Button("Choose Application from Disk…") {
+                        Button(String(localized: "Choose Application from Disk…", bundle: .localization)) {
                             promptToChooseApp { bundleID in
                                 AppSettings.muteAudioApp(bundleID)
                             }
                         }
                     }
                 } label: {
-                    Label("Mute App…", systemImage: "plus")
+                    Label(String(localized: "Mute App…", bundle: .localization), systemImage: "plus")
                 }
             }
 
             if mutedAudioAppBundleIDs.isEmpty {
-                Text("No applications muted. Muted apps stay visible on screen, but their audio is left out of replays and session recordings.")
+                Text("No applications muted. Muted apps stay visible on screen, but their audio is left out of replays and session recordings.", bundle: .localization)
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
             } else {
@@ -265,7 +278,7 @@ extension SettingsView {
                             .lineLimit(1)
                             .truncationMode(.middle)
                         if !AppSettings.isApplicationRunning(bundleID) {
-                            Text("Not running")
+                            Text("Not running", bundle: .localization)
                                 .font(.caption2)
                                 .foregroundStyle(AppTheme.textSecondary)
                                 .padding(.horizontal, 6)
@@ -283,7 +296,7 @@ extension SettingsView {
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .buttonStyle(.plain)
-                        .help("Unmute \(AppSettings.appDisplayName(for: bundleID))")
+                        .help(String(localized: "Unmute \(AppSettings.appDisplayName(for: bundleID))", bundle: .localization))
                     }
                 }
             }
@@ -338,8 +351,9 @@ extension SettingsView {
     }
 
     var selectedAppAudioHelpText: String {
-        let appName = audioApplications.first { $0.bundleID == perAppAudioBundleID }?.name ?? "the selected app"
-        return "Only \(appName) audio will be recorded. If \(appName) is unavailable, no system audio is captured."
+        let appName = audioApplications.first { $0.bundleID == perAppAudioBundleID }?.name
+            ?? String(localized: "the selected app", bundle: .localization)
+        return String(localized: "Only \(appName) audio will be recorded. If \(appName) is unavailable, no system audio is captured.", bundle: .localization)
     }
 }
 
@@ -354,7 +368,7 @@ private struct LiveAudioLevelMeter: View {
             let level = source == .systemAudio ? snapshot.systemAudio : snapshot.microphone
 
             HStack(spacing: 8) {
-                Text("Live level")
+                Text("Live level", bundle: .localization)
                     .font(.system(size: 11, design: .rounded))
                     .foregroundStyle(AppTheme.textSecondary)
                     .frame(width: 52, alignment: .leading)

@@ -3,6 +3,7 @@ import Network
 import os.log
 import AppKit
 import Branding
+import Localization
 
 public enum CompanionServerError: Error, LocalizedError {
     case invalidPort
@@ -11,9 +12,9 @@ public enum CompanionServerError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .invalidPort:
-            return "Invalid port number."
+            return String(localized: "Invalid port number.", bundle: .localization)
         case .listenerFailed(let reason):
-            return "Server listener failed: \(reason)"
+            return String(localized: "Server listener failed: \(reason)", bundle: .localization)
         }
     }
 }
@@ -258,14 +259,14 @@ public final class CompanionServer: ObservableObject {
         if let nwError = error as? NWError, case .posix(let code) = nwError {
             switch code {
             case .EADDRINUSE:
-                return "Port \(port) is already in use by another app. Choose a different port."
+                return String(localized: "Port \(Int(port)) is already in use by another app. Choose a different port.", bundle: .localization)
             case .EACCES, .EPERM:
-                return "macOS didn't allow ReplayCap to listen on port \(port)."
+                return String(localized: "macOS didn't allow \(AppBranding.name) to listen on port \(Int(port)).", bundle: .localization)
             default:
                 break
             }
         }
-        return "The companion server couldn't start: \(error.localizedDescription)"
+        return String(localized: "The companion server couldn't start: \(error.localizedDescription)", bundle: .localization)
     }
 
     private func handleNewConnection(_ connection: NWConnection) {
@@ -306,7 +307,7 @@ public final class CompanionServer: ObservableObject {
             guard let self, let state = self.pendingAuth[connectionId] else { return }
             switch state {
             case .awaitingHello, .awaitingProof:
-                self.reject(connectionId, .timeout, "The connection took too long to sign in. Try again.")
+                self.reject(connectionId, .timeout, String(localized: "The connection took too long to sign in. Try again.", bundle: .localization))
             case .awaitingApproval:
                 break
             }
@@ -439,7 +440,7 @@ public final class CompanionServer: ObservableObject {
 
         default:
             guard connectionDevices[connectionId] != nil else {
-                send(CompanionErrorMessage(.notAuthorized, message: "Device not authorized"), to: connection)
+                send(CompanionErrorMessage(.notAuthorized, message: String(localized: "Device not authorized", bundle: .localization)), to: connection)
                 return
             }
 
@@ -551,19 +552,19 @@ public final class CompanionServer: ObservableObject {
 
     private func handleHello(_ message: CompanionClientMessage, connectionId: UUID, connection: NWConnection) {
         guard (message.protocolVersion ?? 1) >= CompanionAuth.protocolVersion else {
-            reject(connectionId, .unsupportedClient, "Update ReplayCap Companion on this device to connect.")
+            reject(connectionId, .unsupportedClient, String(localized: "Update ReplayCap Companion on this device to connect.", bundle: .localization))
             return
         }
         guard let deviceId = CompanionAuth.sanitizedDeviceId(message.deviceId) else {
-            reject(connectionId, .unsupportedClient, "This device didn't send a valid ID.")
+            reject(connectionId, .unsupportedClient, String(localized: "This device didn't send a valid ID.", bundle: .localization))
             return
         }
-        let deviceName = CompanionAuth.sanitizedDeviceName(message.deviceName) ?? "Companion Device"
+        let deviceName = CompanionAuth.sanitizedDeviceName(message.deviceName) ?? String(localized: "Companion Device", bundle: .localization)
 
         // Already signed in: the phone came back to the foreground and wants fresh state.
         if let signedInDevice = connectionDevices[connectionId] {
             guard signedInDevice == deviceId else {
-                reject(connectionId, .unsupportedClient, "This connection belongs to another device.")
+                reject(connectionId, .unsupportedClient, String(localized: "This connection belongs to another device.", bundle: .localization))
                 return
             }
             sendApproval(to: connection, deviceId: deviceId, deviceName: deviceName, newSecret: nil)
@@ -615,13 +616,13 @@ public final class CompanionServer: ObservableObject {
         let now = Date()
         pairingCooldowns = pairingCooldowns.filter { $0.value > now }
         if pairingCooldowns[deviceId] != nil {
-            reject(connectionId, .cooldown, "Pairing was declined on the Mac. Try again in a moment.")
+            reject(connectionId, .cooldown, String(localized: "Pairing was declined on the Mac. Try again in a moment.", bundle: .localization))
             return
         }
 
         if var request = pairingRequest {
             guard request.deviceId == deviceId else {
-                reject(connectionId, .busy, "Another device is waiting for approval on the Mac. Try again in a moment.")
+                reject(connectionId, .busy, String(localized: "Another device is waiting for approval on the Mac. Try again in a moment.", bundle: .localization))
                 return
             }
             // The same phone reconnected while its prompt is up: keep the
@@ -667,9 +668,9 @@ public final class CompanionServer: ObservableObject {
             deny(connectionId, reason: .userDenied, deviceName: request.deviceName)
         case .timedOut:
             pairingCooldowns[deviceId] = Date().addingTimeInterval(pairingCooldown)
-            reject(connectionId, .timeout, "Nobody answered on the Mac. Try again when you're next to it.")
+            reject(connectionId, .timeout, String(localized: "Nobody answered on the Mac. Try again when you're next to it.", bundle: .localization))
         case .cancelled:
-            reject(connectionId, .busy, "The Mac couldn't show the approval prompt. Try again.")
+            reject(connectionId, .busy, String(localized: "The Mac couldn't show the approval prompt. Try again.", bundle: .localization))
         }
     }
 
@@ -917,16 +918,16 @@ public final class CompanionServer: ObservableObject {
 
     private func handleRequestClipMedia(clipId: String, to connection: NWConnection) {
         guard let fileURL = onResolveClipMediaURL?(clipId) else {
-            send(CompanionClipMediaResponse(clipId: clipId, error: "Clip not found."), to: connection)
+            send(CompanionClipMediaResponse(clipId: clipId, error: String(localized: "Clip not found.", bundle: .localization)), to: connection)
             return
         }
         guard FileManager.default.fileExists(atPath: fileURL.path),
               (try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.size]) is NSNumber else {
-            send(CompanionClipMediaResponse(clipId: clipId, error: "Clip file is missing on disk."), to: connection)
+            send(CompanionClipMediaResponse(clipId: clipId, error: String(localized: "Clip file is missing on disk.", bundle: .localization)), to: connection)
             return
         }
         guard mediaServer.isRunning, mediaServer.listeningPort > 0 else {
-            send(CompanionClipMediaResponse(clipId: clipId, error: "Media server is not ready."), to: connection)
+            send(CompanionClipMediaResponse(clipId: clipId, error: String(localized: "Media server is not ready.", bundle: .localization)), to: connection)
             return
         }
 
@@ -943,7 +944,7 @@ public final class CompanionServer: ObservableObject {
             }
             guard let attributes = try? FileManager.default.attributesOfItem(atPath: servedURL.path),
                   let sizeNumber = attributes[.size] as? NSNumber else {
-                self.send(CompanionClipMediaResponse(clipId: clipId, error: "Clip file is missing on disk."), to: connection)
+                self.send(CompanionClipMediaResponse(clipId: clipId, error: String(localized: "Clip file is missing on disk.", bundle: .localization)), to: connection)
                 return
             }
 

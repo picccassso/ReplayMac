@@ -1,6 +1,7 @@
 import AppKit
 import Defaults
 import Foundation
+import Localization
 import os
 
 public extension Defaults.Keys {
@@ -55,7 +56,7 @@ public enum ScreenshotDirectoryAccess {
 
     public static func promptUserToChoose() -> String? {
         let panel = NSOpenPanel()
-        panel.title = "Choose Screenshots Folder"
+        panel.title = String(localized: "Choose Screenshots Folder", bundle: .localization)
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false

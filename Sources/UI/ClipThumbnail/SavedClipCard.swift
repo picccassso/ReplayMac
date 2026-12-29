@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 @preconcurrency import AVFoundation
 import ImageIO
+import Localization
 
 private struct CardPosterBox: @unchecked Sendable {
     let image: CGImage?
@@ -123,12 +124,12 @@ struct SavedClipCard: View {
         }
         .overlay(alignment: .topLeading) {
             if model.isHovered {
-                cornerButton("xmark", help: "Close", action: onClose)
+                cornerButton("xmark", help: String(localized: "Close", bundle: .localization), action: onClose)
             }
         }
         .overlay(alignment: .topTrailing) {
             if model.isHovered, let url = model.url {
-                cornerButton("folder", help: "Show in Finder") { onReveal(url) }
+                cornerButton("folder", help: String(localized: "Show in Finder", bundle: .localization)) { onReveal(url) }
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -173,16 +174,16 @@ struct SavedClipCard: View {
     @ViewBuilder
     private var centerActions: some View {
         if model.showsCopied {
-            Label("Copied", systemImage: "checkmark")
+            Label(String(localized: "Copied", bundle: .localization), systemImage: "checkmark")
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 7)
                 .background(.regularMaterial, in: Capsule())
         } else if let url = model.url {
             VStack(spacing: 8) {
-                pillButton("Copy") { onCopy(url) }
+                pillButton(String(localized: "Copy", bundle: .localization)) { onCopy(url) }
                 if model.canTrim {
-                    pillButton("Trim") { onTrim(url) }
+                    pillButton(String(localized: "Trim", bundle: .localization)) { onTrim(url) }
                 }
             }
         }

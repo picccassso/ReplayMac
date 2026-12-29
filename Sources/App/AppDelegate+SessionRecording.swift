@@ -1,4 +1,5 @@
 import Foundation
+import Localization
 import os
 import Save
 import UI
@@ -31,8 +32,8 @@ extension AppDelegate {
         }
 
         if isSeparateDualSaveMode {
-            let title = "Session Recording Unavailable"
-            let body = "Session recording is not available while dual display clips are saved as separate files. Switch to a side-by-side save, or use single-display capture."
+            let title = String(localized: "Session Recording Unavailable", bundle: .localization)
+            let body = String(localized: "Session recording is not available while dual display clips are saved as separate files. Switch to a side-by-side save, or use single-display capture.", bundle: .localization)
             NotificationManager.shared.showOperationalNotification(title: title, body: body)
             companionServer.broadcastActionFeedback(kind: .error, title: title, message: body)
             return
@@ -78,8 +79,8 @@ extension AppDelegate {
 
         if userInitiated {
             NotificationManager.shared.showOperationalNotification(
-                title: "Session Recording Started",
-                body: "Recording until you stop it. Stop from the menu bar or your session hotkey to save the file."
+                title: String(localized: "Session Recording Started", bundle: .localization),
+                body: String(localized: "Recording until you stop it. Stop from the menu bar or your session hotkey to save the file.", bundle: .localization)
             )
         }
     }
@@ -137,8 +138,8 @@ extension AppDelegate {
                 await discardSessionRecording()
                 isSessionFinalizeInProgress = false
                 NotificationManager.shared.showOperationalNotification(
-                    title: "Couldn’t Save Session",
-                    body: "Another save was already in progress. The session recording was discarded."
+                    title: String(localized: "Couldn’t Save Session", bundle: .localization),
+                    body: String(localized: "Another save was already in progress. The session recording was discarded.", bundle: .localization)
                 )
                 statusItemController.refreshPresentation()
                 return nil
@@ -163,8 +164,8 @@ extension AppDelegate {
                 statusItemController.refreshPresentation()
                 if userInitiated {
                     NotificationManager.shared.showOperationalNotification(
-                        title: "Session Too Short",
-                        body: "Wait a moment after starting before stopping so there is something to save."
+                        title: String(localized: "Session Too Short", bundle: .localization),
+                        body: String(localized: "Wait a moment after starting before stopping so there is something to save.", bundle: .localization)
                     )
                 }
                 return nil
@@ -205,8 +206,8 @@ extension AppDelegate {
             isSessionFinalizeInProgress = false
             statusItemController.refreshPresentation()
             NotificationManager.shared.showOperationalNotification(
-                title: "Session Already Saving",
-                body: "Wait for the current export to finish before stopping another session."
+                title: String(localized: "Session Already Saving", bundle: .localization),
+                body: String(localized: "Wait for the current export to finish before stopping another session.", bundle: .localization)
             )
             return nil
         } catch {
@@ -217,7 +218,7 @@ extension AppDelegate {
             NotificationManager.shared.showSaveFailedNotification(error: error.localizedDescription)
             companionServer.broadcastActionFeedback(
                 kind: .error,
-                title: "Session Save Failed",
+                title: String(localized: "Session Save Failed", bundle: .localization),
                 message: error.localizedDescription
             )
             sessionRecordingLogger.error("Failed to save session recording: \(String(describing: error), privacy: .public)")

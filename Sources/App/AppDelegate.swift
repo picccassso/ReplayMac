@@ -1,6 +1,7 @@
 import Cocoa
 import Combine
 import Branding
+import Localization
 import Capture
 import Encode
 import RingBuffer
@@ -383,10 +384,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if mainWindowState.exports.isBusy && !isQuittingAfterExportCancellation {
             let alert = NSAlert()
-            alert.messageText = "An export is still running"
-            alert.informativeText = "Keep \(AppBranding.name) running to finish, or cancel the export and quit."
-            alert.addButton(withTitle: "Keep Running")
-            alert.addButton(withTitle: "Cancel Export and Quit")
+            alert.messageText = String(localized: "An export is still running", bundle: .localization)
+            alert.informativeText = String(localized: "Keep \(AppBranding.name) running to finish, or cancel the export and quit.", bundle: .localization)
+            alert.addButton(withTitle: String(localized: "Keep Running", bundle: .localization))
+            alert.addButton(withTitle: String(localized: "Cancel Export and Quit", bundle: .localization))
             guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
             isQuittingAfterExportCancellation = true
             Task { @MainActor in

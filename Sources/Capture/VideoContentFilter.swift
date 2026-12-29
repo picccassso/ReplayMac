@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import Localization
 @preconcurrency import ScreenCaptureKit
 
 public enum VideoCaptureFilterMode: String, CaseIterable, Identifiable, Sendable, Codable {
@@ -14,13 +15,13 @@ public enum VideoCaptureFilterMode: String, CaseIterable, Identifiable, Sendable
     public var title: String {
         switch self {
         case .fullDisplay:
-            return "Full display"
+            return String(localized: "Full display", bundle: .localization)
         case .hideOverlays:
-            return "Hide overlays"
+            return String(localized: "Hide overlays", bundle: .localization)
         case .activeApp:
-            return "Active app only"
+            return String(localized: "Active app only", bundle: .localization)
         case .selectedApp:
-            return "Selected app only"
+            return String(localized: "Selected app only", bundle: .localization)
         }
     }
 }

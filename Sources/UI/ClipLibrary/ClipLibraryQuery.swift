@@ -1,4 +1,5 @@
 import Foundation
+import Localization
 
 struct ClipSectionItem: Identifiable {
     let id: String
@@ -195,10 +196,10 @@ enum ClipLibraryQuery {
             let others = sorted.filter { !$0.userMetadata.isFavorite }
             var sections: [ClipSection] = []
             if !favorites.isEmpty {
-                sections.append(makeSection(id: "fav:yes", title: "Favorites", systemImage: "star.fill", rows: favorites))
+                sections.append(makeSection(id: "fav:yes", title: String(localized: "Favorites", bundle: .localization), systemImage: "star.fill", rows: favorites))
             }
             if !others.isEmpty {
-                sections.append(makeSection(id: "fav:no", title: "Other Clips", systemImage: "film.stack", rows: others))
+                sections.append(makeSection(id: "fav:no", title: String(localized: "Other Clips", bundle: .localization), systemImage: "film.stack", rows: others))
             }
             return sections
 
@@ -319,24 +320,24 @@ enum ClipLibraryQuery {
     private static func dateBucket(for date: Date, now: Date, calendar: Calendar) -> DateBucketKey {
         let startOfToday = calendar.startOfDay(for: now)
         if date >= startOfToday || calendar.isDate(date, inSameDayAs: now) {
-            return DateBucketKey(id: "date:today", title: "Today", rank: 0, sortDate: startOfToday)
+            return DateBucketKey(id: "date:today", title: String(localized: "Today", bundle: .localization), rank: 0, sortDate: startOfToday)
         }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: startOfToday),
            calendar.isDate(date, inSameDayAs: yesterday) {
-            return DateBucketKey(id: "date:yesterday", title: "Yesterday", rank: 1, sortDate: yesterday)
+            return DateBucketKey(id: "date:yesterday", title: String(localized: "Yesterday", bundle: .localization), rank: 1, sortDate: yesterday)
         }
         if let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now),
            thisWeek.contains(date) {
-            return DateBucketKey(id: "date:thisWeek", title: "This Week", rank: 2, sortDate: thisWeek.start)
+            return DateBucketKey(id: "date:thisWeek", title: String(localized: "This Week", bundle: .localization), rank: 2, sortDate: thisWeek.start)
         }
         if let lastWeekAnchor = calendar.date(byAdding: .weekOfYear, value: -1, to: startOfToday),
            let lastWeek = calendar.dateInterval(of: .weekOfYear, for: lastWeekAnchor),
            lastWeek.contains(date) {
-            return DateBucketKey(id: "date:lastWeek", title: "Last Week", rank: 3, sortDate: lastWeek.start)
+            return DateBucketKey(id: "date:lastWeek", title: String(localized: "Last Week", bundle: .localization), rank: 3, sortDate: lastWeek.start)
         }
         if calendar.isDate(date, equalTo: now, toGranularity: .month) {
             let monthStart = calendar.dateInterval(of: .month, for: now)?.start ?? startOfToday
-            return DateBucketKey(id: "date:earlierThisMonth", title: "Earlier This Month", rank: 4, sortDate: monthStart)
+            return DateBucketKey(id: "date:earlierThisMonth", title: String(localized: "Earlier This Month", bundle: .localization), rank: 4, sortDate: monthStart)
         }
 
         let monthStart = calendar.dateInterval(of: .month, for: date)?.start ?? date
@@ -391,7 +392,7 @@ enum ClipLibraryQuery {
             sections.append(
                 makeSection(
                     id: "tag:__untagged",
-                    title: "Untagged",
+                    title: String(localized: "Untagged", bundle: .localization),
                     systemImage: "tag.slash",
                     rows: untagged
                 )

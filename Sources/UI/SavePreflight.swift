@@ -1,4 +1,5 @@
 import Foundation
+import Localization
 
 public enum SavePreflightFailure: Equatable {
     case saveInProgress
@@ -75,18 +76,30 @@ public enum SavePreflight {
     public static func notificationMessage(for failure: SavePreflightFailure) -> (title: String, body: String) {
         switch failure {
         case .saveInProgress:
-            return ("Save Already in Progress", "Wait for the current clip to finish saving.")
+            return (
+                String(localized: "Save Already in Progress", bundle: .localization),
+                String(localized: "Wait for the current clip to finish saving.", bundle: .localization)
+            )
         case .notRecording:
-            return ("Replay Buffer Not Running", "Start the replay buffer from the menu bar or your hotkey, then save a clip.")
+            return (
+                String(localized: "Replay Buffer Not Running", bundle: .localization),
+                String(localized: "Start the replay buffer from the menu bar or your hotkey, then save a clip.", bundle: .localization)
+            )
         case .replayBufferUnavailable:
             return (
-                "Replay Buffer Off",
-                "A session recording is in progress. Stop it to save the session, or start buffer recording to capture replays."
+                String(localized: "Replay Buffer Off", bundle: .localization),
+                String(localized: "A session recording is in progress. Stop it to save the session, or start buffer recording to capture replays.", bundle: .localization)
             )
         case .bufferEmpty:
-            return ("Buffer Still Filling", "Wait a moment for footage to buffer before saving.")
+            return (
+                String(localized: "Buffer Still Filling", bundle: .localization),
+                String(localized: "Wait a moment for footage to buffer before saving.", bundle: .localization)
+            )
         case .insufficientDiskSpace:
-            return ("Not Enough Disk Space", "Free up space on your drive before saving this clip.")
+            return (
+                String(localized: "Not Enough Disk Space", bundle: .localization),
+                String(localized: "Free up space on your drive before saving this clip.", bundle: .localization)
+            )
         }
     }
 

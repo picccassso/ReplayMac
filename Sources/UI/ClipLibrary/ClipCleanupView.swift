@@ -1,3 +1,4 @@
+import Localization
 import SwiftUI
 
 enum ClipCleanupAction {
@@ -15,38 +16,38 @@ struct ClipCleanupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label("Storage Cleanup", systemImage: "externaldrive.badge.minus")
+                Label(String(localized: "Storage Cleanup", bundle: .localization), systemImage: "externaldrive.badge.minus")
                     .font(.system(size: 18, weight: .bold, design: .rounded))
                 Spacer()
             }
 
             HStack(spacing: 14) {
-                Label("\(summary.clipCount) clips", systemImage: "film.stack")
+                Label(String(localized: "\(summary.clipCount) clips", bundle: .localization), systemImage: "film.stack")
                 Label(ByteCountFormatter.string(fromByteCount: summary.totalBytes, countStyle: .file), systemImage: "internaldrive")
             }
             .foregroundStyle(AppTheme.textSecondary)
 
             Stepper(value: $days, in: 1...365) {
-                Text("Delete non-favorites older than \(days) days")
+                Text("Delete non-favorites older than \(days) days", bundle: .localization)
             }
 
-            Text("Cleanup moves matching clips to Trash and keeps favorites. Clip notes and tags for deleted files are removed.")
+            Text("Cleanup moves matching clips to Trash and keeps favorites. Clip notes and tags for deleted files are removed.", bundle: .localization)
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
 
             HStack {
-                Button("Cancel") {
+                Button(String(localized: "Cancel", bundle: .localization)) {
                     dismiss()
                 }
 
                 Spacer()
 
-                Button("Delete All Non-Favorites", role: .destructive) {
+                Button(String(localized: "Delete All Non-Favorites", bundle: .localization), role: .destructive) {
                     onRun(.allNonFavorites)
                 }
                 .disabled(summary.clipCount == 0)
 
-                Button("Run Cleanup") {
+                Button(String(localized: "Run Cleanup", bundle: .localization)) {
                     onRun(.nonFavoritesOlderThanDays(days))
                 }
                 .buttonStyle(AccentButtonStyle())

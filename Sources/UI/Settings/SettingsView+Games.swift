@@ -2,26 +2,27 @@ import SwiftUI
 import AppKit
 import Capture
 import Defaults
+import Localization
 import UniformTypeIdentifiers
 
 extension SettingsView {
     var gamesSection: some View {
         Section {
-            Toggle("Automatically record while playing games", isOn: $autoRecordGamesEnabled)
+            Toggle(String(localized: "Automatically record while playing games", bundle: .localization), isOn: $autoRecordGamesEnabled)
 
             if autoRecordGamesEnabled {
                 gameAutoRecordDisclaimer
 
-                Toggle("Stop recording when the game closes", isOn: $autoRecordStopWhenGameCloses)
+                Toggle(String(localized: "Stop recording when the game closes", bundle: .localization), isOn: $autoRecordStopWhenGameCloses)
 
                 manualGamesSubSection
 
                 excludedAppsSubSection
             }
         } header: {
-            Text("Games")
+            Text("Games", bundle: .localization)
         } footer: {
-            Text("Most games are detected automatically via macOS game categorization. You can manually include unlisted games or exclude background launchers and tools.")
+            Text("Most games are detected automatically via macOS game categorization. You can manually include unlisted games or exclude background launchers and tools.", bundle: .localization)
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
         }
@@ -36,7 +37,7 @@ extension SettingsView {
                 .font(.system(size: 15))
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 4) {
-                Text("How this works")
+                Text("How this works", bundle: .localization)
                     .font(.callout.weight(.semibold))
                 Text(gameAutoRecordDisclaimerBody)
                     .font(.caption)
@@ -53,41 +54,39 @@ extension SettingsView {
     }
 
     private var gameAutoRecordDisclaimerBody: String {
-        let base = "The app does not record or buffer in the background while this is on. "
-            + "It stays idle until you open a game, then starts recording from scratch."
         if autoRecordStopWhenGameCloses {
-            return base + " When the game closes, recording stops."
+            return String(localized: "The app does not record or buffer in the background while this is on. It stays idle until you open a game, then starts recording from scratch. When the game closes, recording stops.", bundle: .localization)
         }
-        return base + " Recording keeps going after the game closes until you stop it."
+        return String(localized: "The app does not record or buffer in the background while this is on. It stays idle until you open a game, then starts recording from scratch. Recording keeps going after the game closes until you stop it.", bundle: .localization)
     }
 
     private var manualGamesSubSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Included Games")
+                Text("Included Games", bundle: .localization)
                     .font(.subheadline.weight(.medium))
                 Spacer()
                 Menu {
                     let running = addableRunningApps(excluding: autoRecordGameBundleIDs)
                     if !running.isEmpty {
-                        Section("Running Applications") {
+                        Section(String(localized: "Running Applications", bundle: .localization)) {
                             ForEach(running) { app in
                                 Button(app.name) { addManualGame(app.bundleID) }
                             }
                         }
                     }
-                    Button("Choose Application from Disk…") {
+                    Button(String(localized: "Choose Application from Disk…", bundle: .localization)) {
                         promptToChooseApp { bundleID in
                             addManualGame(bundleID)
                         }
                     }
                 } label: {
-                    Label("Add Game…", systemImage: "plus")
+                    Label(String(localized: "Add Game…", bundle: .localization), systemImage: "plus")
                 }
             }
 
             if autoRecordGameBundleIDs.isEmpty {
-                Text("No additional games added. Games with an App Store category are detected automatically.")
+                Text("No additional games added. Games with an App Store category are detected automatically.", bundle: .localization)
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
             } else {
@@ -106,7 +105,7 @@ extension SettingsView {
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .buttonStyle(.plain)
-                        .help("Remove from the games list")
+                        .help(String(localized: "Remove from the games list", bundle: .localization))
                     }
                 }
             }
@@ -117,11 +116,11 @@ extension SettingsView {
     private var excludedAppsSubSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Excluded Applications")
+                Text("Excluded Applications", bundle: .localization)
                     .font(.subheadline.weight(.medium))
                 Spacer()
                 Menu {
-                    Section("Popular Presets") {
+                    Section(String(localized: "Popular Presets", bundle: .localization)) {
                         ForEach(GameAutoRecordPresets.defaultExclusionPresets) { preset in
                             Button(preset.name) {
                                 addExclusionPreset(preset)
@@ -132,7 +131,7 @@ extension SettingsView {
 
                     let running = addableRunningApps(excluding: autoRecordExcludedBundleIDs)
                     if !running.isEmpty {
-                        Section("Running Applications") {
+                        Section(String(localized: "Running Applications", bundle: .localization)) {
                             ForEach(running) { app in
                                 Button(app.name) { addExcludedApp(app.bundleID) }
                             }
@@ -140,19 +139,19 @@ extension SettingsView {
                     }
 
                     Section {
-                        Button("Choose Application from Disk…") {
+                        Button(String(localized: "Choose Application from Disk…", bundle: .localization)) {
                             promptToChooseApp { bundleID in
                                 addExcludedApp(bundleID)
                             }
                         }
                     }
                 } label: {
-                    Label("Exclude App…", systemImage: "plus")
+                    Label(String(localized: "Exclude App…", bundle: .localization), systemImage: "plus")
                 }
             }
 
             if autoRecordExcludedBundleIDs.isEmpty {
-                Text("No applications excluded. Exclude game launchers (like Epic Games Launcher) or idle tools to prevent auto-recording.")
+                Text("No applications excluded. Exclude game launchers (like Epic Games Launcher) or idle tools to prevent auto-recording.", bundle: .localization)
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
             } else {
@@ -171,7 +170,7 @@ extension SettingsView {
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .buttonStyle(.plain)
-                        .help("Remove from excluded applications")
+                        .help(String(localized: "Remove from excluded applications", bundle: .localization))
                     }
                 }
             }
@@ -255,7 +254,7 @@ extension SettingsView {
 
     func promptToChooseApp(onSelect: @escaping (String) -> Void) {
         let panel = NSOpenPanel()
-        panel.title = "Select Application"
+        panel.title = String(localized: "Select Application", bundle: .localization)
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false

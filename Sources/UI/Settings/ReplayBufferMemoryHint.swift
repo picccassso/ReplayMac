@@ -1,5 +1,6 @@
 import SwiftUI
 import Defaults
+import Localization
 
 extension ReplayMemoryEstimate {
     /// The estimate for whatever is currently saved in Defaults.
@@ -69,11 +70,11 @@ struct ReplayBufferMemoryHint: View {
 
             if estimate.tier == .heavy && !longBufferEnabled, let openExtendedReplaySettings {
                 if hasExtendedReplay {
-                    Button("Set Up Extended Replay…", action: openExtendedReplaySettings)
+                    Button(String(localized: "Set Up Extended Replay…", bundle: .localization), action: openExtendedReplaySettings)
                         .buttonStyle(.link)
                         .font(.system(size: 12, design: .rounded))
                 } else {
-                    Text("Turn on Extended Replay in App Experience → Customise Features to keep long replays on disk instead.")
+                    Text("Turn on Extended Replay in App Experience → Customise Features to keep long replays on disk instead.", bundle: .localization)
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
@@ -94,10 +95,10 @@ struct ReplayBufferMemoryHint: View {
     private func usageLabel(_ estimate: ReplayMemoryEstimate) -> some View {
         switch estimate.tier {
         case .light:
-            Label("Kept in memory: about \(estimate.formattedRequired).", systemImage: "memorychip")
+            Label(String(localized: "Kept in memory: about \(estimate.formattedRequired).", bundle: .localization), systemImage: "memorychip")
                 .foregroundStyle(AppTheme.textSecondary)
         case .moderate:
-            Label("Kept in memory: about \(estimate.formattedRequired). Longer buffers use more RAM.", systemImage: "memorychip")
+            Label(String(localized: "Kept in memory: about \(estimate.formattedRequired). Longer buffers use more RAM.", bundle: .localization), systemImage: "memorychip")
                 .foregroundStyle(AppTheme.textSecondary)
         case .heavy:
             Label(heavyText(estimate), systemImage: "memorychip")
@@ -106,14 +107,13 @@ struct ReplayBufferMemoryHint: View {
     }
 
     private func heavyText(_ estimate: ReplayMemoryEstimate) -> String {
-        let usage = "Uses about \(estimate.formattedRequired) of RAM the whole time the buffer runs."
         if !hasExtendedReplay {
-            return usage
+            return String(localized: "Uses about \(estimate.formattedRequired) of RAM the whole time the buffer runs.", bundle: .localization)
         }
         if longBufferEnabled {
-            return "\(usage) Extended replay is on, so a shorter buffer here would free that memory."
+            return String(localized: "Uses about \(estimate.formattedRequired) of RAM the whole time the buffer runs. Extended replay is on, so a shorter buffer here would free that memory.", bundle: .localization)
         }
-        return "\(usage) For long replays, Extended replay keeps footage on disk instead."
+        return String(localized: "Uses about \(estimate.formattedRequired) of RAM the whole time the buffer runs. For long replays, Extended replay keeps footage on disk instead.", bundle: .localization)
     }
 }
 
@@ -135,7 +135,7 @@ struct ReplayMemoryCapWarning: View {
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
             if let target = raiseTarget, let raiseCap {
-                Button("Raise Memory Cap to \(ReplayMemoryEstimate.formatCapMB(target))") {
+                Button(String(localized: "Raise Memory Cap to \(ReplayMemoryEstimate.formatCapMB(target))", bundle: .localization)) {
                     raiseCap(target)
                 }
                 .buttonStyle(.link)
@@ -149,10 +149,9 @@ struct ReplayMemoryCapWarning: View {
         let cap = ReplayMemoryEstimate.formatCapMB(estimate.memoryCapMB)
         let covered = ReplayMemoryEstimate.formatDuration(estimate.coveredSeconds)
         let requested = ReplayMemoryEstimate.formatDuration(estimate.requestedSeconds)
-        let base = "Your \(cap) memory cap only holds about \(covered) at \(Int(estimate.bitrateMbps)) Mbps, so clips will be shorter than \(requested)."
         if raiseTarget == nil {
-            return "\(base) Lower the bitrate or the buffer length to fit."
+            return String(localized: "Your \(cap) memory cap only holds about \(covered) at \(Int(estimate.bitrateMbps)) Mbps, so clips will be shorter than \(requested). Lower the bitrate or the buffer length to fit.", bundle: .localization)
         }
-        return base
+        return String(localized: "Your \(cap) memory cap only holds about \(covered) at \(Int(estimate.bitrateMbps)) Mbps, so clips will be shorter than \(requested).", bundle: .localization)
     }
 }

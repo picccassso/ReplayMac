@@ -1,5 +1,6 @@
 import SwiftUI
 import Defaults
+import Localization
 
 /// Supplies the library's search field and actions to the window toolbar.
 /// The library view itself stays alive behind other pages to keep its state,
@@ -33,21 +34,21 @@ struct ClipLibraryToolbarHost: View {
             .background {
                 refreshShortcutHost
             }
-            .searchable(text: $state.searchText, placement: .toolbar, prompt: "Search clips, tags, notes")
+            .searchable(text: $state.searchText, placement: .toolbar, prompt: String(localized: "Search clips, tags, notes", bundle: .localization))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Picker("View", selection: $layout) {
+                    Picker(String(localized: "View", bundle: .localization), selection: $layout) {
                         ForEach(ClipLibraryLayout.allCases) { layout in
                             Label(layout.title, systemImage: layout.systemImage).tag(layout)
                         }
                     }
                     .pickerStyle(.segmented)
-                    .help("Show clips as a list or a grid")
+                    .help(String(localized: "Show clips as a list or a grid", bundle: .localization))
                 }
 
                 ToolbarItemGroup(placement: .primaryAction) {
                     Menu {
-                        Picker("Group By", selection: $groupMode) {
+                        Picker(String(localized: "Group By", bundle: .localization), selection: $groupMode) {
                             ForEach(ClipGroupMode.allCases) { mode in
                                 Label(mode.title, systemImage: mode.systemImage).tag(mode)
                             }
@@ -56,14 +57,14 @@ struct ClipLibraryToolbarHost: View {
 
                         Divider()
 
-                        Picker("Sort By", selection: sortModeBinding) {
+                        Picker(String(localized: "Sort By", bundle: .localization), selection: sortModeBinding) {
                             ForEach(ClipSortMode.allCases) { mode in
                                 Text(mode.title).tag(mode)
                             }
                         }
                         .pickerStyle(.inline)
 
-                        Picker("Order", selection: $sortDirection) {
+                        Picker(String(localized: "Order", bundle: .localization), selection: $sortDirection) {
                             Text(sortMode.directionLabel(for: .descending)).tag(ClipSortDirection.descending)
                             Text(sortMode.directionLabel(for: .ascending)).tag(ClipSortDirection.ascending)
                         }
@@ -71,18 +72,18 @@ struct ClipLibraryToolbarHost: View {
 
                         Divider()
 
-                        Toggle("Favorites First", isOn: $favoritesFirst)
+                        Toggle(String(localized: "Favorites First", bundle: .localization), isOn: $favoritesFirst)
                     } label: {
-                        Label("Group & Sort", systemImage: "arrow.up.arrow.down")
+                        Label(String(localized: "Group & Sort", bundle: .localization), systemImage: "arrow.up.arrow.down")
                     }
-                    .help("Group and sort clips")
+                    .help(String(localized: "Group and sort clips", bundle: .localization))
 
                     Menu {
-                        Toggle("Favorites Only", isOn: $favoritesOnly)
+                        Toggle(String(localized: "Favorites Only", bundle: .localization), isOn: $favoritesOnly)
 
                         Divider()
 
-                        Picker("Date Range", selection: $dateFilter) {
+                        Picker(String(localized: "Date Range", bundle: .localization), selection: $dateFilter) {
                             ForEach(ClipDateFilter.allCases) { filter in
                                 Text(filter.title).tag(filter)
                             }
@@ -91,17 +92,17 @@ struct ClipLibraryToolbarHost: View {
 
                         Divider()
 
-                        Menu("Tags") {
+                        Menu(String(localized: "Tags", bundle: .localization)) {
                             let tags = model.availableTags
                             if tags.isEmpty {
-                                Text("No tags yet")
+                                Text("No tags yet", bundle: .localization)
                             } else {
                                 ForEach(tags, id: \.self) { tag in
                                     Toggle(tag, isOn: tagBinding(tag))
                                 }
                                 if !selectedTags.isEmpty {
                                     Divider()
-                                    Button("Clear Selected Tags") {
+                                    Button(String(localized: "Clear Selected Tags", bundle: .localization)) {
                                         selectedTags = []
                                     }
                                 }
@@ -110,27 +111,31 @@ struct ClipLibraryToolbarHost: View {
 
                         if hasActiveFilters {
                             Divider()
-                            Button("Clear All Filters") {
+                            Button(String(localized: "Clear All Filters", bundle: .localization)) {
                                 ClipLibraryViewOptions.resetFilters()
                             }
                         }
                     } label: {
                         Label(
-                            "Filter",
+                            String(localized: "Filter", bundle: .localization),
                             systemImage: hasActiveFilters
                                 ? "line.3.horizontal.decrease.circle.fill"
                                 : "line.3.horizontal.decrease.circle"
                         )
                     }
-                    .help(hasActiveFilters ? "Filter clips (active)" : "Filter clips")
+                    .help(
+                        hasActiveFilters
+                            ? String(localized: "Filter clips (active)", bundle: .localization)
+                            : String(localized: "Filter clips", bundle: .localization)
+                    )
 
                     Button {
                         state.viewOptionsPresented.toggle()
                     } label: {
-                        Label("View Options", systemImage: "slider.horizontal.3")
+                        Label(String(localized: "View Options", bundle: .localization), systemImage: "slider.horizontal.3")
                     }
                     .keyboardShortcut("j", modifiers: .command)
-                    .help("Show View Options (⌘J)")
+                    .help(String(localized: "Show View Options (⌘J)", bundle: .localization))
                     .popover(isPresented: $state.viewOptionsPresented, arrowEdge: .bottom) {
                         ClipLibraryViewOptionsPopover()
                     }
@@ -138,21 +143,21 @@ struct ClipLibraryToolbarHost: View {
 
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button("Refresh", systemImage: "arrow.clockwise") {
+                        Button(String(localized: "Refresh", bundle: .localization), systemImage: "arrow.clockwise") {
                             reloadLibrary()
                         }
                         .keyboardShortcut("r", modifiers: .command)
 
                         Divider()
 
-                        Button("Clean Up…", systemImage: "externaldrive.badge.minus") {
+                        Button(String(localized: "Clean Up…", bundle: .localization), systemImage: "externaldrive.badge.minus") {
                             state.cleanupSheetPresented = true
                         }
                         .disabled(model.rows.isEmpty)
                     } label: {
-                        Label("More", systemImage: "ellipsis.circle")
+                        Label(String(localized: "More", bundle: .localization), systemImage: "ellipsis.circle")
                     }
-                    .help("Refresh or clean up clips")
+                    .help(String(localized: "Refresh or clean up clips", bundle: .localization))
                 }
             }
     }
@@ -160,7 +165,7 @@ struct ClipLibraryToolbarHost: View {
     /// Keeps ⌘R active while the More menu is closed (menu item shortcuts in a
     /// closed toolbar Menu may not register until the menu is opened on macOS).
     private var refreshShortcutHost: some View {
-        Button("Refresh") {
+        Button(String(localized: "Refresh", bundle: .localization)) {
             reloadLibrary()
         }
         .buttonStyle(.plain)
