@@ -1,5 +1,6 @@
 import XCTest
 import Defaults
+import Localization
 import Save
 @testable import UI
 
@@ -71,7 +72,7 @@ final class ClipLibraryQueryTests: XCTestCase {
             descSections.map(\.id),
             ["date:today", "date:yesterday", "date:thisWeek", "date:lastWeek", "date:earlierThisMonth", "date:month:2026-10"]
         )
-        XCTAssertEqual(descSections.first?.title, "Today")
+        XCTAssertEqual(descSections.first?.title, String(localized: "Today", bundle: .localization))
 
         // Sorting by date ascending reverses section order (oldest first).
         let ascOptions = ClipLibraryQueryOptions(groupMode: .date, sortMode: .date, sortDirection: .ascending)
@@ -99,7 +100,7 @@ final class ClipLibraryQueryTests: XCTestCase {
         let options = ClipLibraryQueryOptions(groupMode: .tag, sortMode: .date, sortDirection: .descending)
         let sections = ClipLibraryQuery.sections(from: [clutchAce, aceOnly, untagged], options: options, now: now, calendar: referenceCalendar)
 
-        XCTAssertEqual(sections.map(\.title), ["Ace", "Clutch", "Untagged"])
+        XCTAssertEqual(sections.map(\.title), ["Ace", "Clutch", String(localized: "Untagged", bundle: .localization)])
         XCTAssertEqual(sections[0].items.map(\.clipID), [clutchAce.id, aceOnly.id])
         XCTAssertEqual(sections[1].items.map(\.clipID), [clutchAce.id])
         XCTAssertEqual(sections[2].items.map(\.clipID), [untagged.id])
@@ -120,7 +121,13 @@ final class ClipLibraryQueryTests: XCTestCase {
             now: now,
             calendar: referenceCalendar
         )
-        XCTAssertEqual(grouped.map(\.title), ["Favorites", "Other Clips"])
+        XCTAssertEqual(
+            grouped.map(\.title),
+            [
+                String(localized: "Favorites", bundle: .localization),
+                String(localized: "Other Clips", bundle: .localization)
+            ]
+        )
 
         let flatFavFirst = ClipLibraryQuery.filteredAndSortedRows(
             from: [nonFavBig, favSmall],
@@ -289,5 +296,12 @@ final class ClipLibraryQueryTests: XCTestCase {
         XCTAssertTrue(Defaults[.clipLibraryGridShowTagBadges])
         XCTAssertTrue(Defaults[.clipLibraryGridShowDurationBadge])
         XCTAssertTrue(Defaults[.clipLibraryGridShowFavoriteBadge])
+    }
+
+    func testParseTagsSupportsASCIIAndChineseCommas() {
+        XCTAssertEqual(
+            ClipLibraryView.parseTags("ace, clutch，高亮,  ACE ，  ，solo"),
+            ["ace", "clutch", "高亮", "solo"]
+        )
     }
 }

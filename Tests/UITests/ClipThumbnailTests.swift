@@ -1,4 +1,5 @@
 import ImageIO
+import Localization
 import UniformTypeIdentifiers
 import XCTest
 @testable import UI
@@ -31,9 +32,9 @@ final class ClipThumbnailTests: XCTestCase {
         XCTAssertEqual(Panel.sliderValue(forStoredSeconds: 0), Panel.sliderRange.upperBound)
         XCTAssertEqual(Panel.sliderValue(forStoredSeconds: 30), 10)
 
-        XCTAssertEqual(Panel.durationLabel(forStoredSeconds: 1), "1 second")
-        XCTAssertEqual(Panel.durationLabel(forStoredSeconds: 6), "6 seconds")
-        XCTAssertEqual(Panel.durationLabel(forStoredSeconds: 0), "Until dismissed")
+        XCTAssertEqual(Panel.durationLabel(forStoredSeconds: 1), String(localized: "1 second", bundle: .localization))
+        XCTAssertEqual(Panel.durationLabel(forStoredSeconds: 6), String(localized: "\(6) seconds", bundle: .localization))
+        XCTAssertEqual(Panel.durationLabel(forStoredSeconds: 0), String(localized: "Until dismissed", bundle: .localization))
     }
 
     func testResolveLastClipReturnsRecordedClipWithoutTouchingPasteboard() throws {

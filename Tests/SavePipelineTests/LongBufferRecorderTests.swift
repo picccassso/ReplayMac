@@ -199,7 +199,7 @@ final class LongBufferRecorderTests: XCTestCase {
             XCTFail("A second long-buffer export should be rejected while one is running")
         } catch let error as LongBufferRecorderError {
             XCTAssertEqual(error, .longBufferExportAlreadyInProgress)
-            XCTAssertEqual(error.localizedDescription, "A long replay is already saving.")
+            XCTAssertEqual(error.localizedDescription, LongBufferRecorderError.longBufferExportAlreadyInProgress.errorDescription)
         } catch {
             XCTFail("Unexpected overlapping-export error: \(error)")
         }

@@ -30,7 +30,7 @@ final class CompanionThemeBuilderTests: XCTestCase {
     func testAtmosphereModeSendsTheAtmosphereColours() {
         let theme = build(atmosphere: .deepOcean, surfaceStyle: .tintedGlass)
         XCTAssertEqual(theme.atmosphere, "deep_ocean")
-        XCTAssertEqual(theme.atmosphereName, "Deep Ocean")
+        XCTAssertEqual(theme.atmosphereName, ThemeAtmosphere.deepOcean.title)
         XCTAssertEqual(theme.surfaceStyle, "tinted_glass")
         XCTAssertEqual(theme.dark.canvas, "#0A101D")
         XCTAssertEqual(theme.dark.card, "#121C30")

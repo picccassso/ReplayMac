@@ -1,3 +1,4 @@
+import Localization
 import XCTest
 @testable import CompanionServer
 
@@ -577,7 +578,12 @@ final class CompanionServerLifecycleTests: XCTestCase {
         try? second.start(port: first.listeningPort)
         try await waitUntil { second.lastError != nil }
         XCTAssertFalse(second.isRunning)
-        XCTAssertTrue(second.lastError?.contains("already in use") == true, second.lastError ?? "")
+        let port = String(first.listeningPort)
+        XCTAssertEqual(
+            second.lastError,
+            String(localized: "Port \(port) is already in use by another app. Choose a different port.", bundle: .localization)
+        )
+        XCTAssertTrue(second.lastError?.contains(port) == true, second.lastError ?? "")
     }
 
     func testIPResolutionNonEmpty() {
@@ -708,7 +714,7 @@ final class CompanionServerLifecycleTests: XCTestCase {
         try await client.send(CompanionClientMessage(type: "action", action: "toggleBuffer"))
 
         let error = try await client.receive(CompanionErrorMessage.self)
-        XCTAssertEqual(error.message, "Device not authorized")
+        XCTAssertEqual(error.message, String(localized: "Device not authorized", bundle: .localization))
         XCTAssertEqual(error.code, "not_authorized")
         XCTAssertFalse(actionRun)
     }

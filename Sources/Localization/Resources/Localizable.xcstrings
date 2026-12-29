@@ -1294,7 +1294,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "氛围主题会微调窗口背景与卡片质感。“Pitch Black”和“Carbon Studio”专为暗光环境下的副屏游戏体验而设计。"
+            "value" : "氛围主题会微调窗口背景与卡片质感。“纯黑”和“碳黑演播室”专为暗光环境下的副屏游戏体验而设计。"
           }
         }
       }
@@ -4764,13 +4764,13 @@
         }
       }
     },
-    "Forwards control (port %lld) and clip video playback (port %lld). Then tap USB Cable in the ReplayCap Companion app. iPhone and iPad connect over Wi-Fi." : {
+    "Forwards control (port %@) and clip video playback (port %@). Then tap USB Cable in the ReplayCap Companion app. iPhone and iPad connect over Wi-Fi." : {
       "comment" : "Caption explaining the adb reverse command in Companion settings",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "转发控制端口（%lld）和片段视频播放端口（%lld）。然后在 ReplayCap Companion 应用中轻点“USB 数据线”。iPhone 和 iPad 可通过 Wi-Fi 连接。"
+            "value" : "转发控制端口（%@）和片段视频播放端口（%@）。然后在 ReplayCap Companion 应用中轻点“USB 数据线”。iPhone 和 iPad 可通过 Wi-Fi 连接。"
           }
         }
       }
@@ -7459,13 +7459,13 @@
         }
       }
     },
-    "Port %lld is already in use by another app. Choose a different port." : {
-      "comment" : "Companion server error shown in Settings when the chosen port is occupied. %lld is the TCP port number.",
+    "Port %@ is already in use by another app. Choose a different port." : {
+      "comment" : "Companion server error shown in Settings when the chosen port is occupied. %@ is the TCP port number.",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "端口 %lld 已被其他应用占用，请选择其他端口。"
+            "value" : "端口 %@ 已被其他应用占用，请选择其他端口。"
           }
         }
       }
@@ -8141,13 +8141,13 @@
         }
       }
     },
-    "Reset (%lld)" : {
+    "Reset (%@)" : {
       "comment" : "Button label to reset Companion port to default port number",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重置（%lld）"
+            "value" : "重置（%@）"
           }
         }
       }
@@ -11980,13 +11980,13 @@
         }
       }
     },
-    "macOS didn't allow %@ to listen on port %lld." : {
-      "comment" : "Companion server error shown in Settings when binding the port is denied by macOS permissions. %@ is the app name, %lld is the TCP port number.",
+    "macOS didn't allow %@ to listen on port %@." : {
+      "comment" : "Companion server error shown in Settings when binding the port is denied by macOS permissions. %@ is the app name and TCP port number.",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 不允许 %@ 监听端口 %lld。"
+            "value" : "macOS 不允许 %@ 监听端口 %@。"
           }
         }
       }

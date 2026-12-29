@@ -819,9 +819,9 @@ public struct ClipLibraryView: View {
         }
     }
 
-    private static func parseTags(_ text: String) -> [String] {
+    static func parseTags(_ text: String) -> [String] {
         text
-            .split(separator: ",")
+            .split(whereSeparator: { $0 == "," || $0 == "，" })
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .uniquedCaseInsensitive()

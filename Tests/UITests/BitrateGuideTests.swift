@@ -1,3 +1,4 @@
+import Localization
 import XCTest
 @testable import UI
 
@@ -58,9 +59,18 @@ final class BitrateGuideTests: XCTestCase {
     func testMessagesFollowTheZone() {
         let guide = BitrateGuide(width: 1512, height: 982, frameRate: 120, isH264SDR: false)
 
-        XCTAssertTrue(guide.message(for: 10).contains("below 14 Mbps"))
-        XCTAssertTrue(guide.message(for: 20).contains("14–32 Mbps"))
-        XCTAssertTrue(guide.message(for: 50).contains("Above 32 Mbps"))
+        XCTAssertEqual(
+            guide.message(for: 10),
+            String(localized: "May look blocky in fast motion below \(14) Mbps.", bundle: .localization)
+        )
+        XCTAssertEqual(
+            guide.message(for: 20),
+            String(localized: "Sweet spot (\(14)–\(32) Mbps).", bundle: .localization)
+        )
+        XCTAssertEqual(
+            guide.message(for: 50),
+            String(localized: "Above \(32) Mbps — bigger files, subtle visual gain.", bundle: .localization)
+        )
     }
 
     func testIllustrativeQualityStartsTheSweetSpotAt85PercentAndFlattens() {

@@ -285,7 +285,7 @@ public struct CompanionSettingsView: View {
                     }
 
                     if companionServerPort != Int(CompanionServer.defaultPort) {
-                        Button(String(localized: "Reset (\(Int(CompanionServer.defaultPort)))", bundle: .localization)) {
+                        Button(String(localized: "Reset (\(String(CompanionServer.defaultPort)))", bundle: .localization)) {
                             companionServerPort = Int(CompanionServer.defaultPort)
                             portDraft = String(CompanionServer.defaultPort)
                             isPortInvalid = false
@@ -337,7 +337,7 @@ public struct CompanionSettingsView: View {
                 let mediaPortNote = server.isRunning && server.mediaPort > 0
                     ? Int(server.mediaPort)
                     : min(companionServerPort + 1, 65535)
-                Text("Forwards control (port \(companionServerPort)) and clip video playback (port \(mediaPortNote)). Then tap USB Cable in the ReplayCap Companion app. iPhone and iPad connect over Wi-Fi.", bundle: .localization)
+                Text("Forwards control (port \(String(companionServerPort))) and clip video playback (port \(String(mediaPortNote))). Then tap USB Cable in the ReplayCap Companion app. iPhone and iPad connect over Wi-Fi.", bundle: .localization)
                     .font(.caption2)
                     .foregroundStyle(AppTheme.textSecondary)
             }

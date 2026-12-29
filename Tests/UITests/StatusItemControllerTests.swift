@@ -1,7 +1,12 @@
 import Cocoa
 import Defaults
+import Localization
 import XCTest
 @testable import UI
+
+private func localized(_ key: String.LocalizationValue) -> String {
+    String(localized: key, bundle: .localization)
+}
 
 @MainActor
 final class StatusItemControllerTests: XCTestCase {
@@ -71,32 +76,46 @@ final class StatusItemControllerTests: XCTestCase {
         let menu = controller.makeMenuForTesting(state: state)
 
         assertCleanSeparators(in: menu)
-        assertSeparatorBefore(title: "Settings…", in: menu)
+        assertSeparatorBefore(title: localized("Settings…"), in: menu)
 
         let visibleItems = menu.items.filter { !$0.isHidden }
-        let visibleTitles = visibleItems.filter { !$0.isSeparatorItem && $0.title != "Set Save Hotkey…" }.map(\.title)
-        XCTAssertEqual(Array(visibleTitles.prefix(3)), ["Save Last 30 Seconds", "Take Screenshot", "Start Replay Buffer"])
-        XCTAssertFalse(visibleTitles.contains("Start Session Recording"))
-        XCTAssertFalse(visibleTitles.contains("Last Clip"))
-        XCTAssertTrue(visibleTitles.contains("Clip Library"))
-        XCTAssertTrue(visibleTitles.contains(where: { $0.hasPrefix("Open ") }))
-        XCTAssertTrue(visibleTitles.contains(where: { $0.hasPrefix("Quit ") }))
+        let setHotkeyTitle = localized("Set Save Hotkey…")
+        let visibleTitles = visibleItems.filter { !$0.isSeparatorItem && $0.title != setHotkeyTitle }.map(\.title)
+        XCTAssertEqual(
+            Array(visibleTitles.prefix(3)),
+            [
+                localized("Save Last \(30) Seconds"),
+                localized("Take Screenshot"),
+                localized("Start Replay Buffer")
+            ]
+        )
+        XCTAssertFalse(visibleTitles.contains(localized("Start Session Recording")))
+        XCTAssertFalse(visibleTitles.contains(localized("Last Clip")))
+        XCTAssertTrue(visibleTitles.contains(localized("Clip Library")))
+        let openTitles = Set([localized("Open \("ReplayCap")"), localized("Open \("ReplayMac")")])
+        let quitTitles = Set([localized("Quit \("ReplayCap")"), localized("Quit \("ReplayMac")")])
+        XCTAssertTrue(visibleTitles.contains(where: { openTitles.contains($0) }))
+        XCTAssertTrue(visibleTitles.contains(where: { quitTitles.contains($0) }))
 
-        let audioItem = visibleItems.first(where: { $0.title == "Audio" })
+        let audioItem = visibleItems.first(where: { $0.title == localized("Audio") })
         XCTAssertNotNil(audioItem)
-        XCTAssertNil(visibleItems.first(where: { $0.title.hasPrefix("Audio & Camera") }))
+        XCTAssertNil(visibleItems.first(where: { $0.title.hasPrefix(localized("Audio & Camera")) }))
         if let audioSubmenu = audioItem?.submenu {
             assertCleanSeparators(in: audioSubmenu)
             let subTitles = audioSubmenu.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
-            XCTAssertEqual(subTitles, ["Mute Microphone", "Mute System Audio", "Audio Settings…"])
+            XCTAssertEqual(
+                subTitles,
+                [localized("Mute Microphone"), localized("Mute System Audio"), localized("Audio Settings…")]
+            )
         } else {
             XCTFail("Expected Audio submenu")
         }
 
         let disabledLines = visibleItems.filter { !$0.isSeparatorItem && !$0.isEnabled && $0.action == nil && $0.submenu == nil }.map(\.title)
-        XCTAssertEqual(disabledLines, ["Buffer 00:00/00:30 · Zero KB"])
+        let zeroBytes = ByteCountFormatter.string(fromByteCount: 0, countStyle: .file)
+        XCTAssertEqual(disabledLines, [localized("Buffer \("00:00/00:30") · \(zeroBytes)")])
 
-        if let quitIndex = visibleItems.firstIndex(where: { $0.title.hasPrefix("Quit ") }) {
+        if let quitIndex = visibleItems.firstIndex(where: { quitTitles.contains($0.title) }) {
             XCTAssertGreaterThan(quitIndex, 0)
             XCTAssertTrue(visibleItems[quitIndex - 1].isSeparatorItem)
         } else {
@@ -132,37 +151,57 @@ final class StatusItemControllerTests: XCTestCase {
         let menu = controller.makeMenuForTesting(state: state)
 
         assertCleanSeparators(in: menu)
-        assertSeparatorBefore(title: "Settings…", in: menu)
+        assertSeparatorBefore(title: localized("Settings…"), in: menu)
 
         let visibleItems = menu.items.filter { !$0.isHidden }
-        let visibleTitles = visibleItems.filter { !$0.isSeparatorItem && $0.title != "Set Save Hotkey…" }.map(\.title)
+        let setHotkeyTitle = localized("Set Save Hotkey…")
+        let visibleTitles = visibleItems.filter { !$0.isSeparatorItem && $0.title != setHotkeyTitle }.map(\.title)
         XCTAssertEqual(
             Array(visibleTitles.prefix(5)),
-            ["Save Last 30 Seconds", "Save Last 05:00", "Take Screenshot", "Stop & Save Session", "Stop Replay Buffer"]
+            [
+                localized("Save Last \(30) Seconds"),
+                localized("Save Last \("05:00")"),
+                localized("Take Screenshot"),
+                localized("Stop & Save Session"),
+                localized("Stop Replay Buffer")
+            ]
         )
 
-        let audioCameraItem = visibleItems.first(where: { $0.title == "Audio & Camera (Mic Muted, 2 Apps Muted, Camera On)" })
+        let expectedAudioCameraTitle = "\(localized("Audio & Camera")) (\(localized("Mic Muted")), \(localized("\(2) Apps Muted")), \(localized("Camera On")))"
+        let audioCameraItem = visibleItems.first(where: { $0.title == expectedAudioCameraTitle })
         XCTAssertNotNil(audioCameraItem)
         XCTAssertNotNil(audioCameraItem?.image)
         if let audioSubmenu = audioCameraItem?.submenu {
             assertCleanSeparators(in: audioSubmenu)
             let subTitles = audioSubmenu.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
+            let muteAppsTitle = localized("Mute App Audio (\(2) Muted)")
+            let audioSettingsTitle = localized("Audio Settings…")
             XCTAssertEqual(
                 subTitles,
-                ["Unmute Microphone", "Mute System Audio", "Hide Camera Overlay", "Mute App Audio (2 Muted)", "Audio Settings…"]
+                [
+                    localized("Unmute Microphone"),
+                    localized("Mute System Audio"),
+                    localized("Hide Camera Overlay"),
+                    muteAppsTitle,
+                    audioSettingsTitle
+                ]
             )
-            let muteAppsSubmenu = audioSubmenu.items.first(where: { $0.title == "Mute App Audio (2 Muted)" })?.submenu
+            let muteAppsSubmenu = audioSubmenu.items.first(where: { $0.title == muteAppsTitle })?.submenu
             XCTAssertNotNil(muteAppsSubmenu)
-            XCTAssertFalse(muteAppsSubmenu?.items.contains(where: { $0.title == "Audio Settings…" }) ?? true)
+            XCTAssertFalse(muteAppsSubmenu?.items.contains(where: { $0.title == audioSettingsTitle }) ?? true)
         } else {
             XCTFail("Expected Audio & Camera submenu")
         }
 
         let disabledLines = visibleItems.filter { !$0.isSeparatorItem && !$0.isEnabled && $0.action == nil && $0.submenu == nil }.map(\.title)
         XCTAssertEqual(disabledLines.count, 2)
-        XCTAssertEqual(disabledLines.first, "Session 00:45 · Buffer 01:23 · Studio Display (Fallback)")
-        XCTAssertTrue(disabledLines.last?.contains("Buffer 00:30/00:30") ?? false)
-        XCTAssertTrue(disabledLines.last?.contains("Ext 01:23/05:00 (filling…)") ?? false)
+        XCTAssertEqual(
+            disabledLines.first,
+            "\(localized("Session \("00:45")")) · \(localized("Buffer \("01:23")")) · \(localized("\("Studio Display") (Fallback)"))"
+        )
+        let oneMB = ByteCountFormatter.string(fromByteCount: 1_000_000, countStyle: .file)
+        let expectedCompact = "\(localized("Buffer \("00:30/00:30") · \(oneMB) · Ext \("01:23/05:00")")) (\(localized("filling…")))"
+        XCTAssertEqual(disabledLines.last, expectedCompact)
     }
 
     func testSessionOnlyCaptureHidesBufferSummaryAndKeepsCleanSeparators() {
@@ -182,10 +221,10 @@ final class StatusItemControllerTests: XCTestCase {
         let menu = controller.makeMenuForTesting(state: state)
 
         assertCleanSeparators(in: menu)
-        assertSeparatorBefore(title: "Settings…", in: menu)
+        assertSeparatorBefore(title: localized("Settings…"), in: menu)
 
         let disabledLines = menu.items.filter { !$0.isHidden && !$0.isSeparatorItem && !$0.isEnabled && $0.action == nil && $0.submenu == nil }.map(\.title)
-        XCTAssertEqual(disabledLines, ["Session · 00:12 · Built-in Display"])
+        XCTAssertEqual(disabledLines, ["\(localized("Session")) · 00:12 · Built-in Display"])
     }
 
     func testLastClipSubmenuShowsFilenameAndHidesWhenFileDisappears() throws {
@@ -200,10 +239,11 @@ final class StatusItemControllerTests: XCTestCase {
         let controller = StatusItemController()
         let menu = controller.makeMenuForTesting(state: state)
 
-        XCTAssertTrue(menu.items.first(where: { $0.title == "Last Clip" })?.isHidden ?? false)
+        let lastClipTitle = localized("Last Clip")
+        XCTAssertTrue(menu.items.first(where: { $0.title == lastClipTitle })?.isHidden ?? false)
 
         controller.setLastClip(clipURL)
-        let lastClipItem = menu.items.first(where: { $0.title == "Last Clip" })
+        let lastClipItem = menu.items.first(where: { $0.title == lastClipTitle })
         XCTAssertNotNil(lastClipItem)
         XCTAssertFalse(lastClipItem?.isHidden ?? true)
         if let submenu = lastClipItem?.submenu {
@@ -213,16 +253,16 @@ final class StatusItemControllerTests: XCTestCase {
             XCTAssertEqual(visible[0].title, "TestClip.mp4")
             XCTAssertFalse(visible[0].isEnabled)
             XCTAssertTrue(visible[1].isSeparatorItem)
-            XCTAssertEqual(visible[2].title, "Copy Clip")
-            XCTAssertEqual(visible[3].title, "Open Clip")
-            XCTAssertEqual(visible[4].title, "Reveal in Finder")
+            XCTAssertEqual(visible[2].title, localized("Copy Clip"))
+            XCTAssertEqual(visible[3].title, localized("Open Clip"))
+            XCTAssertEqual(visible[4].title, localized("Reveal in Finder"))
         } else {
             XCTFail("Expected Last Clip submenu")
         }
 
         try FileManager.default.removeItem(at: clipURL)
         controller.menuWillOpen(menu)
-        XCTAssertTrue(menu.items.first(where: { $0.title == "Last Clip" })?.isHidden ?? false)
+        XCTAssertTrue(menu.items.first(where: { $0.title == lastClipTitle })?.isHidden ?? false)
         assertCleanSeparators(in: menu)
     }
 
@@ -231,7 +271,7 @@ final class StatusItemControllerTests: XCTestCase {
         let controller = StatusItemController()
         let menu = controller.makeMenuForTesting(state: state)
 
-        guard let hotkeyItem = menu.items.first(where: { $0.title == "Set Save Hotkey…" }) else {
+        guard let hotkeyItem = menu.items.first(where: { $0.title == localized("Set Save Hotkey…") }) else {
             XCTFail("Expected clickable Set Save Hotkey… menu item")
             return
         }
@@ -267,7 +307,7 @@ final class StatusItemControllerTests: XCTestCase {
         let menu = controller.makeMenuForTesting(state: MenuBarState())
         controller.setLastClip(clipURL)
 
-        guard let header = menu.items.first(where: { $0.title == "Last Clip" })?.submenu?.items.first else {
+        guard let header = menu.items.first(where: { $0.title == localized("Last Clip") })?.submenu?.items.first else {
             XCTFail("Expected Last Clip header item")
             return
         }
@@ -304,9 +344,9 @@ final class StatusItemControllerTests: XCTestCase {
         let disabledLines = visibleItems.filter { !$0.isSeparatorItem && !$0.isEnabled && $0.action == nil && $0.submenu == nil }.map(\.title)
         // Buffer duration caps at 00:30 (matching MenuBarState.displayedRecordingSeconds),
         // while Session stays uncapped at 00:45 instead of both showing 00:45.
-        XCTAssertEqual(disabledLines.first, "Session 00:45 · Buffer 00:30 · Studio Display")
+        XCTAssertEqual(disabledLines.first, "\(localized("Session \("00:45")")) · \(localized("Buffer \("00:30")")) · Studio Display")
 
-        let audioCameraItem = visibleItems.first(where: { $0.title == "Audio & Camera (Audio Off)" })
+        let audioCameraItem = visibleItems.first(where: { $0.title == "\(localized("Audio & Camera")) (\(localized("Audio Off")))" })
         XCTAssertNotNil(audioCameraItem)
         XCTAssertNotNil(audioCameraItem?.image)
     }

@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Localization
 import UniformTypeIdentifiers
 import XCTest
 @testable import UI
@@ -86,7 +87,7 @@ final class ScreenshotSettingsTests: XCTestCase {
 
     func testReplayControlLabelForTakeScreenshot() {
         let label = ReplayControlLabels.takeScreenshot()
-        XCTAssertEqual(label.title, "Take Screenshot")
+        XCTAssertEqual(label.title, String(localized: "Take Screenshot", bundle: .localization))
         XCTAssertEqual(label.symbol, "camera.viewfinder")
     }
 
@@ -133,7 +134,7 @@ final class ScreenshotSettingsTests: XCTestCase {
         XCTAssertEqual(state.recentClips.count, 1)
         XCTAssertEqual(state.recentClips[0].kind, .screenshot)
         XCTAssertTrue(state.recentClips[0].kind.isScreenshot)
-        XCTAssertEqual(state.recentClips[0].kind.title, "Screenshot")
+        XCTAssertEqual(state.recentClips[0].kind.title, String(localized: "Screenshot", bundle: .localization))
 
         let deadline = ContinuousClock().now.advanced(by: .seconds(2))
         while state.recentClips.first?.thumbnail == nil && ContinuousClock().now < deadline {

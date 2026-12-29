@@ -1,5 +1,6 @@
 import AppKit
 import Defaults
+import Localization
 import SwiftUI
 import XCTest
 @testable import UI
@@ -109,7 +110,7 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(state.settingsTab, .appearance)
         XCTAssertTrue(state.isSettingsPage)
         XCTAssertTrue(state.hasVisitedSettings)
-        XCTAssertEqual(MainWindowPage.appearance.title, "Appearance")
+        XCTAssertEqual(MainWindowPage.appearance.title, String(localized: "Appearance", bundle: .localization))
     }
 
     func testCaptureProfileThemeSnapshotBackwardCompatibilityAndApplication() throws {
@@ -168,7 +169,8 @@ final class ThemeTests: XCTestCase {
 
         var themedProfile = decodedLegacy[0]
         themedProfile.themeSnapshot = AppSettings.currentThemeSnapshot()
-        XCTAssertTrue(themedProfile.summary.contains("Arena Boost theme"))
+        let expectedThemeSuffix = String(localized: "\(ThemeAtmosphere.arenaBoost.title) theme", bundle: .localization)
+        XCTAssertTrue(themedProfile.summary.contains(expectedThemeSuffix))
 
         let encoded = try JSONEncoder().encode([themedProfile])
         Defaults[.captureProfilesJSON] = String(decoding: encoded, as: UTF8.self)

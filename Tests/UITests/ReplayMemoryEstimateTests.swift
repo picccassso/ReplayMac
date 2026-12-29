@@ -1,3 +1,4 @@
+import Localization
 import XCTest
 @testable import UI
 
@@ -127,8 +128,8 @@ final class ReplayMemoryEstimateTests: XCTestCase {
     }
 
     func testDurationFormatting() {
-        XCTAssertEqual(ReplayMemoryEstimate.formatDuration(45), "45 s")
-        XCTAssertEqual(ReplayMemoryEstimate.formatDuration(120), "2 min")
-        XCTAssertEqual(ReplayMemoryEstimate.formatDuration(209), "3 min 29 s")
+        XCTAssertEqual(ReplayMemoryEstimate.formatDuration(45), String(localized: "\(45) s", bundle: .localization))
+        XCTAssertEqual(ReplayMemoryEstimate.formatDuration(120), String(localized: "\(2) min", bundle: .localization))
+        XCTAssertEqual(ReplayMemoryEstimate.formatDuration(209), String(localized: "\(3) min \(29) s", bundle: .localization))
     }
 }

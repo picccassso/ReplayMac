@@ -259,9 +259,9 @@ public final class CompanionServer: ObservableObject {
         if let nwError = error as? NWError, case .posix(let code) = nwError {
             switch code {
             case .EADDRINUSE:
-                return String(localized: "Port \(Int(port)) is already in use by another app. Choose a different port.", bundle: .localization)
+                return String(localized: "Port \(String(port)) is already in use by another app. Choose a different port.", bundle: .localization)
             case .EACCES, .EPERM:
-                return String(localized: "macOS didn't allow \(AppBranding.name) to listen on port \(Int(port)).", bundle: .localization)
+                return String(localized: "macOS didn't allow \(AppBranding.name) to listen on port \(String(port)).", bundle: .localization)
             default:
                 break
             }

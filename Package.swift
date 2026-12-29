@@ -156,8 +156,8 @@ let package = Package(
         .testTarget(name: "SavePipelineTests", dependencies: ["Save", "RingBuffer", "Encode", "UI", "Audio"], path: "Tests/SavePipelineTests"),
         .testTarget(name: "CaptureTests", dependencies: ["Capture"], path: "Tests/CaptureTests"),
         .testTarget(name: "AudioTests", dependencies: ["Audio", "ObjCExceptionCatcher"], path: "Tests/AudioTests"),
-        .testTarget(name: "UITests", dependencies: ["UI"], path: "Tests/UITests"),
+        .testTarget(name: "UITests", dependencies: ["UI", "Localization"], path: "Tests/UITests"),
         .testTarget(name: "LocalizationTests", dependencies: ["Localization"], path: "Tests/LocalizationTests"),
-        .testTarget(name: "CompanionServerTests", dependencies: ["CompanionServer"], path: "Tests/CompanionServerTests")
+        .testTarget(name: "CompanionServerTests", dependencies: ["CompanionServer", "Localization"], path: "Tests/CompanionServerTests")
     ]
 )
