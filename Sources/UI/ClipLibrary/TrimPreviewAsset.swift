@@ -1,5 +1,6 @@
 import Foundation
 @preconcurrency import AVFoundation
+import Localization
 
 enum TrimPreviewAssetError: LocalizedError {
     case invalidRange
@@ -9,11 +10,11 @@ enum TrimPreviewAssetError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidRange:
-            return "The selected preview range is invalid."
+            return String(localized: "The selected preview range is invalid.", bundle: .localization)
         case .cannotAddTrack:
-            return "Unable to prepare a track for the selected preview."
+            return String(localized: "Unable to prepare a track for the selected preview.", bundle: .localization)
         case .noPlayableTracks:
-            return "The selected preview does not contain playable media."
+            return String(localized: "The selected preview does not contain playable media.", bundle: .localization)
         }
     }
 }

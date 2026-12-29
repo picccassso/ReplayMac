@@ -1,6 +1,7 @@
 import AppKit
 import Branding
 import CompanionServer
+import Localization
 import SwiftUI
 
 public struct MainWindowView: View {
@@ -71,7 +72,7 @@ public struct MainWindowView: View {
                            isSelected: state.page == page) { state.select(page) }
             }
 
-            Text("SETTINGS")
+            Text("SETTINGS", bundle: .localization)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .padding(.leading, 12)
@@ -119,10 +120,10 @@ public struct MainWindowView: View {
                     .frame(width: 18)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(AppSettings.experiencePreset.title) Mode")
+                    Text("\(AppSettings.experiencePreset.title) Mode", bundle: .localization)
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(AppTheme.textPrimary)
-                    Text("Customise…")
+                    Text("Customise…", bundle: .localization)
                         .font(.system(size: 9, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
@@ -146,8 +147,8 @@ public struct MainWindowView: View {
         }
         .buttonStyle(.plain)
         .padding(.bottom, 12)
-        .help("Choose experience preset or customise feature modules")
-        .accessibilityLabel("App experience: \(AppSettings.experiencePreset.title) Mode, click to customise")
+        .help(String(localized: "Choose experience preset or customise feature modules", bundle: .localization))
+        .accessibilityLabel(String(localized: "App experience: \(AppSettings.experiencePreset.title) Mode, click to customise", bundle: .localization))
     }
 
     private func sidebarRow(_ title: String, detail: String? = nil, icon: String,
@@ -189,7 +190,12 @@ public struct MainWindowView: View {
         }
         .buttonStyle(.plain)
         .padding(.vertical, 2)
-        .accessibilityLabel(detail.map { "\(title), \($0)" } ?? (isIndicatorActive ? "\(title), connected" : title))
+        .accessibilityLabel(
+            detail.map { "\(title), \($0)" }
+                ?? (isIndicatorActive
+                    ? String(localized: "\(title), connected", bundle: .localization)
+                    : title)
+        )
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -265,9 +271,9 @@ public struct MainWindowView: View {
 
     private var exportCompleteLabel: String {
         if let filename = exports.completedURL?.lastPathComponent, !filename.isEmpty {
-            return "Exported \(filename)"
+            return String(localized: "Exported \(filename)", bundle: .localization)
         }
-        return "Export complete"
+        return String(localized: "Export complete", bundle: .localization)
     }
 
     private var exportStatus: some View {
@@ -287,10 +293,10 @@ public struct MainWindowView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                Button("Cancel") { exports.cancel() }
+                Button(String(localized: "Cancel", bundle: .localization)) { exports.cancel() }
                     .fixedSize()
-                    .help("Cancel Export")
-                    .accessibilityLabel("Cancel Export")
+                    .help(String(localized: "Cancel Export", bundle: .localization))
+                    .accessibilityLabel(String(localized: "Cancel Export", bundle: .localization))
             } else {
                 let isError = exports.errorMessage != nil
                 Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
@@ -311,14 +317,16 @@ public struct MainWindowView: View {
                         exports.copyCompletedFile()
                     } label: {
                         Label(
-                            exports.didCopyCompletedFile ? "Copied" : "Copy",
+                            exports.didCopyCompletedFile
+                                ? String(localized: "Copied", bundle: .localization)
+                                : String(localized: "Copy", bundle: .localization),
                             systemImage: exports.didCopyCompletedFile ? "checkmark" : "doc.on.doc"
                         )
                     }
                     .fixedSize()
-                    .help("Copy exported file to clipboard")
+                    .help(String(localized: "Copy exported file to clipboard", bundle: .localization))
 
-                    Button("Show in Finder") {
+                    Button(String(localized: "Show in Finder", bundle: .localization)) {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                         exports.dismissResult()
                     }
@@ -327,8 +335,8 @@ public struct MainWindowView: View {
                 Button { exports.dismissResult() } label: { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)
                     .fixedSize()
-                    .help("Dismiss export result")
-                    .accessibilityLabel("Dismiss export result")
+                    .help(String(localized: "Dismiss export result", bundle: .localization))
+                    .accessibilityLabel(String(localized: "Dismiss export result", bundle: .localization))
             }
         }
         .floatingPill()

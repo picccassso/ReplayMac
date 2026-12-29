@@ -4,6 +4,7 @@ import Audio
 import Branding
 import Capture
 import CompanionServer
+import Localization
 import Save
 import UI
 import Defaults
@@ -62,16 +63,16 @@ extension AppDelegate {
             guard let clip = self.mainWindowState.recentClip(matchingId: clipId) else {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Delete Failed",
-                    message: "That clip is no longer in the recent clips list."
+                    title: String(localized: "Delete Failed", bundle: .localization),
+                    message: String(localized: "That clip is no longer in the recent clips list.", bundle: .localization)
                 )
                 return
             }
             guard !self.mainWindowState.isProtected(clip.url) else {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Clip In Use",
-                    message: "Close the clip editor or wait for the export to finish before deleting."
+                    title: String(localized: "Clip In Use", bundle: .localization),
+                    message: String(localized: "Close the clip editor or wait for the export to finish before deleting.", bundle: .localization)
                 )
                 return
             }
@@ -82,7 +83,7 @@ extension AppDelegate {
                 companionLogger.error("Failed to trash clip from companion: \(String(describing: error), privacy: .public)")
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Delete Failed",
+                    title: String(localized: "Delete Failed", bundle: .localization),
                     message: error.localizedDescription
                 )
                 return
@@ -96,16 +97,16 @@ extension AppDelegate {
                   FileManager.default.fileExists(atPath: clip.url.path) else {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Clip Unavailable",
-                    message: "The clip file could not be found on disk."
+                    title: String(localized: "Clip Unavailable", bundle: .localization),
+                    message: String(localized: "The clip file could not be found on disk.", bundle: .localization)
                 )
                 return
             }
             guard !clip.kind.isScreenshot else {
                 self.companionServer.broadcastActionFeedback(
                     kind: .info,
-                    title: "Trim Unavailable",
-                    message: "Screenshots can't be trimmed in the clip editor."
+                    title: String(localized: "Trim Unavailable", bundle: .localization),
+                    message: String(localized: "Screenshots can't be trimmed in the clip editor.", bundle: .localization)
                 )
                 return
             }
@@ -117,16 +118,16 @@ extension AppDelegate {
                   FileManager.default.fileExists(atPath: clip.url.path) else {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Copy Failed",
-                    message: "The clip file could not be found on disk."
+                    title: String(localized: "Copy Failed", bundle: .localization),
+                    message: String(localized: "The clip file could not be found on disk.", bundle: .localization)
                 )
                 return
             }
             if !StatusItemController.copyToPasteboard(clip.url) {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Copy Failed",
-                    message: "macOS couldn't place the item on the clipboard."
+                    title: String(localized: "Copy Failed", bundle: .localization),
+                    message: String(localized: "macOS couldn't place the item on the clipboard.", bundle: .localization)
                 )
             }
         }
@@ -135,15 +136,15 @@ extension AppDelegate {
             guard let clip = self.mainWindowState.recentClip(matchingId: clipId) else {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Update Failed",
-                    message: "That clip is no longer in the recent clips list."
+                    title: String(localized: "Update Failed", bundle: .localization),
+                    message: String(localized: "That clip is no longer in the recent clips list.", bundle: .localization)
                 )
                 return
             }
             if case .failure(let error) = self.mainWindowState.toggleRecentClipFavorite(id: clip.id) {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Update Failed",
+                    title: String(localized: "Update Failed", bundle: .localization),
                     message: error.localizedDescription
                 )
             }
@@ -153,8 +154,8 @@ extension AppDelegate {
             guard let clip = self.mainWindowState.recentClip(matchingId: clipId) else {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Update Failed",
-                    message: "That clip is no longer in the recent clips list."
+                    title: String(localized: "Update Failed", bundle: .localization),
+                    message: String(localized: "That clip is no longer in the recent clips list.", bundle: .localization)
                 )
                 return
             }
@@ -166,7 +167,7 @@ extension AppDelegate {
             ) {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Update Failed",
+                    title: String(localized: "Update Failed", bundle: .localization),
                     message: error.localizedDescription
                 )
             }
@@ -176,15 +177,15 @@ extension AppDelegate {
             guard let clip = self.mainWindowState.recentClip(matchingId: clipId) else {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Rename Failed",
-                    message: "That clip is no longer in the recent clips list."
+                    title: String(localized: "Rename Failed", bundle: .localization),
+                    message: String(localized: "That clip is no longer in the recent clips list.", bundle: .localization)
                 )
                 return
             }
             if case .failure(let error) = self.mainWindowState.renameRecentClip(id: clip.id, newName: newName) {
                 self.companionServer.broadcastActionFeedback(
                     kind: .error,
-                    title: "Rename Failed",
+                    title: String(localized: "Rename Failed", bundle: .localization),
                     message: error.localizedDescription
                 )
             }
@@ -439,20 +440,20 @@ extension AppDelegate {
             let configured = AppSettings.bufferDurationSeconds
             let effective = MemoryPressurePolicy.replaySeconds(configured: configured, level: .critical)
             if effective < configured {
-                warnings.append("Critical memory pressure: buffer shortened to \(effective)s")
+                warnings.append(String(localized: "Critical memory pressure: buffer shortened to \(effective)s", bundle: .localization))
             } else {
-                warnings.append("Critical memory pressure")
+                warnings.append(String(localized: "Critical memory pressure", bundle: .localization))
             }
         }
         if let outputURL = AppSettings.outputDirectoryURL,
            let volumeName = SavePreflight.unmountedExternalVolumeName(for: outputURL) {
-            warnings.append("Output drive \"\(volumeName)\" is disconnected")
+            warnings.append(String(localized: "Output drive \"\(volumeName)\" is disconnected", bundle: .localization))
         }
         if isCaptureRunning && hasWarnedSystemAudioStalled {
-            warnings.append("System audio stalled")
+            warnings.append(String(localized: "System audio stalled", bundle: .localization))
         }
         if isCaptureRunning && micAudioCapture.isStalled {
-            warnings.append("Microphone stalled")
+            warnings.append(String(localized: "Microphone stalled", bundle: .localization))
         }
         return warnings
     }

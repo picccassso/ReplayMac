@@ -1,4 +1,5 @@
 import Foundation
+import Localization
 
 /// Rough RAM cost of the in-memory replay buffer for a given set of settings,
 /// and how much of the requested window the memory cap can actually hold.
@@ -120,8 +121,8 @@ public struct ReplayMemoryEstimate: Equatable {
     public static func formatDuration(_ seconds: Int) -> String {
         let minutes = seconds / 60
         let remainder = seconds % 60
-        if minutes == 0 { return "\(remainder) s" }
-        if remainder == 0 { return "\(minutes) min" }
-        return "\(minutes) min \(remainder) s"
+        if minutes == 0 { return String(localized: "\(remainder) s", bundle: .localization) }
+        if remainder == 0 { return String(localized: "\(minutes) min", bundle: .localization) }
+        return String(localized: "\(minutes) min \(remainder) s", bundle: .localization)
     }
 }

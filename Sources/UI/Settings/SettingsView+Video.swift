@@ -2,6 +2,7 @@ import Branding
 import SwiftUI
 import Defaults
 import Capture
+import Localization
 
 extension SettingsView {
     var isSideBySideCapture: Bool {
@@ -20,15 +21,15 @@ extension SettingsView {
 
     var hdrCaptureHelp: String {
         if !CaptureManager.supportsHDRCapture {
-            return "HDR recording requires an Apple silicon Mac. This Mac records in SDR."
+            return String(localized: "HDR recording requires an Apple silicon Mac. This Mac records in SDR.", bundle: .localization)
         }
         if isSideBySideCapture {
-            return "Combined side-by-side video records in SDR. Choose separate files or a single display to record in HDR."
+            return String(localized: "Combined side-by-side video records in SDR. Choose separate files or a single display to record in HDR.", bundle: .localization)
         }
         if isCameraOverlayActive {
-            return "The camera overlay is composited in 8-bit SDR, so HDR recording is turned off while the overlay is on."
+            return String(localized: "The camera overlay is composited in 8-bit SDR, so HDR recording is turned off while the overlay is on.", bundle: .localization)
         }
-        return "Preserves HDR highlights using 10-bit HEVC. For HDR gameplay, enable HDR on your display. Playback appearance depends on the display and player."
+        return String(localized: "Preserves HDR highlights using 10-bit HEVC. For HDR gameplay, enable HDR on your display. Playback appearance depends on the display and player.", bundle: .localization)
     }
 
     var dualDisplayOptions: [DisplayOption] {
@@ -39,13 +40,13 @@ extension SettingsView {
         Form {
             Section {
                 if AppSettings.isFeatureEnabled(.proVideo) {
-                    Toggle("Record in HDR", isOn: $captureHDR)
+                    Toggle(String(localized: "Record in HDR", bundle: .localization), isOn: $captureHDR)
                         .disabled(!CaptureManager.supportsHDRCapture || isSideBySideCapture || isCameraOverlayActive)
                     Text(hdrCaptureHelp)
                         .font(.system(size: 12, design: .rounded))
                         .foregroundStyle(AppTheme.textSecondary)
 
-                    Picker("Codec", selection: Binding(
+                    Picker(String(localized: "Codec", bundle: .localization), selection: Binding(
                         get: { hdrCaptureEnabled ? VideoCodec.hevc.rawValue : videoCodecRawValue },
                         set: { videoCodecRawValue = $0 }
                     )) {
@@ -55,7 +56,7 @@ extension SettingsView {
                     }
                     .disabled(hdrCaptureEnabled)
 
-                    Picker("Capture mode", selection: $captureModeRawValue) {
+                    Picker(String(localized: "Capture mode", bundle: .localization), selection: $captureModeRawValue) {
                         ForEach(CaptureMode.allCases) { mode in
                             Text(mode.title).tag(mode.rawValue)
                         }
@@ -63,7 +64,7 @@ extension SettingsView {
 
                     if captureModeRawValue == CaptureMode.dualSideBySide.rawValue {
                         Label(
-                            "Recording two displays captures and encodes twice the pixels, and the replay buffers split the memory cap between them, so each display keeps less footage.",
+                            String(localized: "Recording two displays captures and encodes twice the pixels, and the replay buffers split the memory cap between them, so each display keeps less footage.", bundle: .localization),
                             systemImage: "gauge.with.dots.needle.67percent"
                         )
                         .foregroundStyle(AppTheme.textSecondary)
@@ -73,25 +74,25 @@ extension SettingsView {
 
                 if displays.isEmpty {
                     HStack {
-                        Text("Capture source")
+                        Text("Capture source", bundle: .localization)
                         Spacer()
-                        Text(displayLoadError ?? "No displays available yet")
+                        Text(displayLoadError ?? String(localized: "No displays available yet", bundle: .localization))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 } else if AppSettings.isFeatureEnabled(.proVideo) && captureModeRawValue == CaptureMode.dualSideBySide.rawValue {
-                    Picker("Display 1", selection: $captureDisplayID) {
+                    Picker(String(localized: "Display 1", bundle: .localization), selection: $captureDisplayID) {
                         ForEach(displays) { display in
                             Text(display.name).tag(display.id)
                         }
                     }
 
-                    Picker("Display 2", selection: $captureDisplayID2) {
+                    Picker(String(localized: "Display 2", bundle: .localization), selection: $captureDisplayID2) {
                         ForEach(dualDisplayOptions) { display in
                             Text(display.name).tag(display.id)
                         }
                     }
 
-                    Picker("Save dual recording as", selection: $dualCaptureSaveModeRawValue) {
+                    Picker(String(localized: "Save dual recording as", bundle: .localization), selection: $dualCaptureSaveModeRawValue) {
                         ForEach(DualCaptureSaveMode.allCases) { mode in
                             Text(mode.title).tag(mode.rawValue)
                         }
@@ -99,11 +100,11 @@ extension SettingsView {
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("Capture display priority")
+                            Text("Capture display priority", bundle: .localization)
                                 .font(.system(size: 13, weight: .medium))
                             Spacer()
                             if prioritizedDisplayOptions.count > 1 {
-                                Text("Top connected display is recorded")
+                                Text("Top connected display is recorded", bundle: .localization)
                                     .font(.system(size: 11))
                                     .foregroundStyle(AppTheme.textSecondary)
                             }
@@ -119,19 +120,19 @@ extension SettingsView {
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                         Label(
-                            "When recording starts, the highest-priority connected display is captured. If disconnected, capture falls back to the next available screen automatically.",
+                            String(localized: "When recording starts, the highest-priority connected display is captured. If disconnected, capture falls back to the next available screen automatically.", bundle: .localization),
                             systemImage: "arrow.triangle.branch"
                         )
                         .foregroundStyle(AppTheme.textSecondary)
                         .font(.system(size: 11, design: .rounded))
                     }
                 }
-                Toggle("Show cursor in recordings", isOn: $showCursorInRecording)
-                Text("Hides the mouse cursor from recorded video. The cursor stays visible on your screen.")
+                Toggle(String(localized: "Show cursor in recordings", bundle: .localization), isOn: $showCursorInRecording)
+                Text("Hides the mouse cursor from recorded video. The cursor stays visible on your screen.", bundle: .localization)
                     .font(.system(size: 12, design: .rounded))
                     .foregroundStyle(AppTheme.textSecondary)
 
-                Picker("Capture content", selection: $videoCaptureFilterModeRawValue) {
+                Picker(String(localized: "Capture content", bundle: .localization), selection: $videoCaptureFilterModeRawValue) {
                     ForEach(VideoCaptureFilterMode.allCases) { mode in
                         Text(mode.title).tag(mode.rawValue)
                     }
@@ -139,11 +140,11 @@ extension SettingsView {
 
                 captureContentFilterControls
             } header: {
-                Text("Capture")
+                Text("Capture", bundle: .localization)
             }
 
             Section {
-                Picker("Resolution", selection: $captureResolutionRawValue) {
+                Picker(String(localized: "Resolution", bundle: .localization), selection: $captureResolutionRawValue) {
                     ForEach(captureResolutionOptions) { mode in
                         Text(mode.title).tag(mode.rawValue)
                     }
@@ -161,10 +162,10 @@ extension SettingsView {
 
                 if AppSettings.isFeatureEnabled(.proVideo) && captureResolutionRawValue == CaptureResolution.custom.rawValue {
                     Stepper(value: $customCaptureWidth, in: 640...7680, step: 16) {
-                        Text("Custom width: \(customCaptureWidth)")
+                        Text("Custom width: \(customCaptureWidth)", bundle: .localization)
                     }
                     Stepper(value: $customCaptureHeight, in: 360...4320, step: 16) {
-                        Text("Custom height: \(customCaptureHeight)")
+                        Text("Custom height: \(customCaptureHeight)", bundle: .localization)
                     }
 
                     if let customResolutionAspectLabel {
@@ -174,7 +175,7 @@ extension SettingsView {
                     }
                 }
 
-                Picker("Frame rate", selection: $frameRate) {
+                Picker(String(localized: "Frame rate", bundle: .localization), selection: $frameRate) {
                     Text("30 fps").tag(30)
                     Text("60 fps").tag(60)
                     Text("120 fps").tag(120)
@@ -190,8 +191,8 @@ extension SettingsView {
                     let guide = bitrateGuide
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("Bitrate")
-                            Button("What does bitrate do?") { isShowingBitrateExplainer = true }
+                            Text("Bitrate", bundle: .localization)
+                            Button(String(localized: "What does bitrate do?", bundle: .localization)) { isShowingBitrateExplainer = true }
                                 .buttonStyle(.link)
                                 .font(.system(size: 12, design: .rounded))
                             Spacer()
@@ -203,7 +204,7 @@ extension SettingsView {
                             value: $bitrateSliderValue,
                             in: BitrateGuide.sliderRange,
                             step: 1,
-                            label: { Text("Bitrate") },
+                            label: { Text("Bitrate", bundle: .localization) },
                             onEditingChanged: handleBitrateSliderEditingChanged
                         )
                             .labelsHidden()
@@ -219,7 +220,7 @@ extension SettingsView {
                                 } else {
                                     Button(recommendedBitrateLabel, action: applyRecommendedBitrate)
                                         .buttonStyle(.link)
-                                        .help("Set the bitrate to the recommendation")
+                                        .help(String(localized: "Set the bitrate to the recommendation", bundle: .localization))
                                 }
                             }
                             .foregroundStyle(AppTheme.textSecondary)
@@ -242,26 +243,26 @@ extension SettingsView {
                     }
                 }
 
-                Picker("Quality preset", selection: $qualityPresetRawValue) {
+                Picker(String(localized: "Quality preset", bundle: .localization), selection: $qualityPresetRawValue) {
                     ForEach(QualityPreset.allCases) { preset in
                         Text(preset.title).tag(preset.rawValue)
                     }
                 }
             } header: {
-                Text("Encoding")
+                Text("Encoding", bundle: .localization)
             } footer: {
-                Text("Encoding changes apply automatically and reset the video replay buffer.")
+                Text("Encoding changes apply automatically and reset the video replay buffer.", bundle: .localization)
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
             }
 
             if AppSettings.isFeatureEnabled(.cameraOverlay) {
                 Section {
-                    Toggle("Add camera to recordings", isOn: $cameraOverlayEnabled)
+                    Toggle(String(localized: "Add camera to recordings", bundle: .localization), isOn: $cameraOverlayEnabled)
 
                     if cameraOverlayEnabled {
                         if cameraAccessNotDetermined {
-                            Button("Grant Camera Access…") {
+                            Button(String(localized: "Grant Camera Access…", bundle: .localization)) {
                                 Task { await requestCameraAccess() }
                             }
                         } else if cameraAccessDenied {
@@ -271,7 +272,7 @@ extension SettingsView {
                                 )!
                             ) {
                                 Label(
-                                    "Open System Settings → Privacy & Security → Camera",
+                                    String(localized: "Open System Settings → Privacy & Security → Camera", bundle: .localization),
                                     systemImage: "lock.shield"
                                 )
                             }
@@ -280,46 +281,46 @@ extension SettingsView {
                         if cameras.isEmpty {
                             if !cameraAccessNotDetermined && !cameraAccessDenied {
                                 HStack {
-                                    Text("Camera")
+                                    Text("Camera", bundle: .localization)
                                     Spacer()
-                                    Text("No cameras detected")
+                                    Text("No cameras detected", bundle: .localization)
                                         .foregroundStyle(AppTheme.textSecondary)
                                 }
                             }
                         } else {
-                            Picker("Camera", selection: $cameraDeviceID) {
-                                Text("Default").tag("")
+                            Picker(String(localized: "Camera", bundle: .localization), selection: $cameraDeviceID) {
+                                Text("Default", bundle: .localization).tag("")
                                 ForEach(cameras) { camera in
                                     Text(camera.name).tag(camera.id)
                                 }
                             }
                         }
 
-                        Picker("Position", selection: $cameraPositionRawValue) {
+                        Picker(String(localized: "Position", bundle: .localization), selection: $cameraPositionRawValue) {
                             ForEach(CameraOverlayPosition.allCases, id: \.rawValue) { position in
                                 Text(cameraPositionTitle(position)).tag(position.rawValue)
                             }
                         }
 
-                        Picker("Size", selection: $cameraSizeRawValue) {
+                        Picker(String(localized: "Size", bundle: .localization), selection: $cameraSizeRawValue) {
                             ForEach(CameraOverlaySize.allCases, id: \.rawValue) { size in
                                 Text(cameraSizeTitle(size)).tag(size.rawValue)
                             }
                         }
 
-                        Picker("Camera resolution", selection: $cameraResolutionRawValue) {
+                        Picker(String(localized: "Camera resolution", bundle: .localization), selection: $cameraResolutionRawValue) {
                             ForEach(CameraCaptureResolution.allCases, id: \.rawValue) { resolution in
                                 Text(resolution.rawValue).tag(resolution.rawValue)
                             }
                         }
 
-                        Toggle("Border & rounded corners", isOn: $cameraBorderEnabled)
+                        Toggle(String(localized: "Border & rounded corners", bundle: .localization), isOn: $cameraBorderEnabled)
                     }
                 } header: {
-                    Text("Camera")
+                    Text("Camera", bundle: .localization)
                 } footer: {
                     if cameraOverlayEnabled {
-                        Text("Camera access is requested only when you grant access or record with the overlay on, never at launch. Frames are processed on-device in your local recording (nothing is uploaded), macOS shows the green menu-bar camera indicator while active (it cannot be hidden), and separate dual-display files are not overlaid.")
+                        Text("Camera access is requested only when you grant access or record with the overlay on, never at launch. Frames are processed on-device in your local recording (nothing is uploaded), macOS shows the green menu-bar camera indicator while active (it cannot be hidden), and separate dual-display files are not overlaid.", bundle: .localization)
                             .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
@@ -328,9 +329,9 @@ extension SettingsView {
 
             if AppSettings.isFeatureEnabled(.extendedReplay) {
                 Section {
-                    Toggle("Extended replay buffer", isOn: longBufferToggleBinding)
+                    Toggle(String(localized: "Extended replay buffer", bundle: .localization), isOn: longBufferToggleBinding)
 
-                    Picker("Long buffer duration", selection: $longBufferDurationMinutes) {
+                    Picker(String(localized: "Long buffer duration", bundle: .localization), selection: $longBufferDurationMinutes) {
                         ForEach(LongBufferDuration.allCases) { duration in
                             Text(duration.title).tag(duration.rawValue)
                         }
@@ -338,7 +339,7 @@ extension SettingsView {
                     .disabled(!longBufferEnabled)
 
                     Label(
-                        "A second buffer, separate from the normal replay buffer that Save clip uses. To save this longer window, use the Save extended replay hotkey or its Save Last item in the menu bar.",
+                        String(localized: "A second buffer, separate from the normal replay buffer that Save clip uses. To save this longer window, use the Save extended replay hotkey or its Save Last item in the menu bar.", bundle: .localization),
                         systemImage: "info.circle"
                     )
                     .foregroundStyle(AppTheme.textSecondary)
@@ -348,7 +349,7 @@ extension SettingsView {
                         .foregroundStyle(longBufferEnabled ? .orange : AppTheme.textSecondary)
                         .font(.system(size: 12, design: .rounded))
                 } header: {
-                    Text("Long Buffer")
+                    Text("Long Buffer", bundle: .localization)
                 }
             }
 
@@ -359,12 +360,12 @@ extension SettingsView {
                         performanceControls
                     } label: {
                         HStack(spacing: 8) {
-                            Text("Performance & Memory")
+                            Text("Performance & Memory", bundle: .localization)
                             if isCapLimited {
-                                Label("Cap too low", systemImage: "exclamationmark.triangle.fill")
+                                Label(String(localized: "Cap too low", bundle: .localization), systemImage: "exclamationmark.triangle.fill")
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(.orange)
-                                    .accessibilityLabel("Warning: memory cap too low")
+                                    .accessibilityLabel(String(localized: "Warning: memory cap too low", bundle: .localization))
                             }
                         }
                     }
@@ -386,18 +387,18 @@ extension SettingsView {
 
     func cameraPositionTitle(_ position: CameraOverlayPosition) -> String {
         switch position {
-        case .topLeft: return "Top left"
-        case .topRight: return "Top right"
-        case .bottomLeft: return "Bottom left"
-        case .bottomRight: return "Bottom right"
+        case .topLeft: return String(localized: "Top left", bundle: .localization)
+        case .topRight: return String(localized: "Top right", bundle: .localization)
+        case .bottomLeft: return String(localized: "Bottom left", bundle: .localization)
+        case .bottomRight: return String(localized: "Bottom right", bundle: .localization)
         }
     }
 
     func cameraSizeTitle(_ size: CameraOverlaySize) -> String {
         switch size {
-        case .small: return "Small"
-        case .medium: return "Medium"
-        case .large: return "Large"
+        case .small: return String(localized: "Small", bundle: .localization)
+        case .medium: return String(localized: "Medium", bundle: .localization)
+        case .large: return String(localized: "Large", bundle: .localization)
         }
     }
 
@@ -412,11 +413,11 @@ extension SettingsView {
     var encoderLoadHints: [String] {
         var hints: [String] = []
         if frameRate >= 120 {
-            hints.append("120 fps roughly doubles the encoding work and replay buffer size compared to 60 fps. Fine on most Apple silicon Macs, but it can cost game performance on older or busier ones.")
+            hints.append(String(localized: "120 fps roughly doubles the encoding work and replay buffer size compared to 60 fps. Fine on most Apple silicon Macs, but it can cost game performance on older or busier ones.", bundle: .localization))
         }
         let dimensions = effectiveVideoDimensions(resolutionRawValue: captureResolutionRawValue)
         if dimensions.width * dimensions.height > 3840 * 2160 {
-            hints.append("Recording above 4K adds GPU and encoder load. Half or a custom size is lighter if games stutter while recording.")
+            hints.append(String(localized: "Recording above 4K adds GPU and encoder load. Half or a custom size is lighter if games stutter while recording.", bundle: .localization))
         }
         return hints
     }
@@ -436,7 +437,7 @@ extension SettingsView {
     var longBufferWarningText: String {
         let duration = LongBufferDuration(rawValue: longBufferDurationMinutes) ?? .fiveMinutes
         let estimatedGB = estimatedLongBufferDiskGB(minutes: duration.rawValue)
-        return "Opt-in only. Uses temporary disk space while recording, writes continuously to the SSD, and may use about \(estimatedGB) GB at your current bitrate before old segments rotate."
+        return String(localized: "Opt-in only. Uses temporary disk space while recording, writes continuously to the SSD, and may use about \(estimatedGB) GB at your current bitrate before old segments rotate.", bundle: .localization)
     }
 
     func estimatedLongBufferDiskGB(minutes: Int) -> String {
@@ -482,7 +483,7 @@ extension SettingsView {
             Spacer()
 
             if display.id == resolvedPriorityDisplay?.id {
-                Text("Active")
+                Text("Active", bundle: .localization)
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -490,7 +491,7 @@ extension SettingsView {
                     .foregroundStyle(AppTheme.accent)
                     .clipShape(Capsule())
             } else if display.isConnected {
-                Text("Connected")
+                Text("Connected", bundle: .localization)
                     .font(.system(size: 10, weight: .medium, design: .rounded))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -498,7 +499,7 @@ extension SettingsView {
                     .foregroundStyle(AppTheme.textSecondary)
                     .clipShape(Capsule())
             } else {
-                Text("Offline")
+                Text("Offline", bundle: .localization)
                     .font(.system(size: 10, weight: .medium, design: .rounded))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -564,21 +565,21 @@ extension SettingsView {
             EmptyView()
 
         case .hideOverlays:
-            Text("Hides macOS notifications, volume & mute HUDs, Control Center, Spotlight, Siri, and \(AppBranding.name)'s saved-clip thumbnail.")
+            Text("Hides macOS notifications, volume & mute HUDs, Control Center, Spotlight, Siri, and \(AppBranding.name)'s saved-clip thumbnail.", bundle: .localization)
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
 
-            Toggle("Hide floating notch & menu-bar utility apps", isOn: $hideFloatingUtilityApps)
-            Text("Excludes menu-bar utility overlays (such as MacBook notch widgets and mic-mute badges) automatically.")
+            Toggle(String(localized: "Hide floating notch & menu-bar utility apps", bundle: .localization), isOn: $hideFloatingUtilityApps)
+            Text("Excludes menu-bar utility overlays (such as MacBook notch widgets and mic-mute badges) automatically.", bundle: .localization)
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
 
-            Toggle("Hide menu bar", isOn: $hideMenuBarInRecording)
+            Toggle(String(localized: "Hide menu bar", bundle: .localization), isOn: $hideMenuBarInRecording)
 
             hiddenVideoApplicationsSubSection
 
         case .activeApp:
-            Text("Records only the currently active app on the captured display, automatically hiding desktop, Dock, menu bar, notifications, and overlays. Non-fullscreen windows appear on a black background. System audio continues according to your Audio settings.")
+            Text("Records only the currently active app on the captured display, automatically hiding desktop, Dock, menu bar, notifications, and overlays. Non-fullscreen windows appear on a black background. System audio continues according to your Audio settings.", bundle: .localization)
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
 
@@ -592,7 +593,7 @@ extension SettingsView {
     @ViewBuilder
     private var selectedVideoApplicationControls: some View {
         let options = selectableVideoApplications()
-        Picker("Selected app", selection: Binding(
+        Picker(String(localized: "Selected app", bundle: .localization), selection: Binding(
             get: { selectedVideoAppBundleID },
             set: { newValue in
                 if newValue == Self.chooseVideoAppFromDiskTag {
@@ -607,24 +608,24 @@ extension SettingsView {
             }
         )) {
             if selectedVideoAppBundleID.isEmpty {
-                Text("Choose an app…").tag("")
+                Text("Choose an app…", bundle: .localization).tag("")
             }
             ForEach(options) { app in
                 Text(app.name).tag(app.bundleID)
             }
             Divider()
-            Text("Choose Application from Disk…").tag(Self.chooseVideoAppFromDiskTag)
+            Text("Choose Application from Disk…", bundle: .localization).tag(Self.chooseVideoAppFromDiskTag)
         }
 
         if !selectedVideoAppBundleID.isEmpty && !AppSettings.isApplicationRunning(selectedVideoAppBundleID) {
             Label(
-                "\(AppSettings.appDisplayName(for: selectedVideoAppBundleID)) is not running. Video will stay blank until it opens on the captured display.",
+                String(localized: "\(AppSettings.appDisplayName(for: selectedVideoAppBundleID)) is not running. Video will stay blank until it opens on the captured display.", bundle: .localization),
                 systemImage: "eye.slash"
             )
             .font(.system(size: 12, design: .rounded))
             .foregroundStyle(AppTheme.textSecondary)
         } else {
-            Text("Stays locked on this app even if you switch windows. While the app isn't open on the captured display, video stays blank instead of exposing other windows. System audio continues according to your Audio settings.")
+            Text("Stays locked on this app even if you switch windows. While the app isn't open on the captured display, video stays blank instead of exposing other windows. System audio continues according to your Audio settings.", bundle: .localization)
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
         }
@@ -633,11 +634,11 @@ extension SettingsView {
     private var hiddenVideoApplicationsSubSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text("Hidden Applications")
+                Text("Hidden Applications", bundle: .localization)
                     .font(.subheadline.weight(.medium))
                 Spacer()
                 if !hiddenVideoAppBundleIDs.isEmpty {
-                    Button("Show All") {
+                    Button(String(localized: "Show All", bundle: .localization)) {
                         AppSettings.unhideAllVideoApps()
                     }
                     .buttonStyle(.link)
@@ -646,7 +647,7 @@ extension SettingsView {
                 Menu {
                     let running = addableHiddenVideoApps()
                     if !running.isEmpty {
-                        Section("Running Applications") {
+                        Section(String(localized: "Running Applications", bundle: .localization)) {
                             ForEach(running) { app in
                                 Button(app.name) {
                                     AppSettings.hideVideoApp(app.bundleID)
@@ -655,19 +656,19 @@ extension SettingsView {
                         }
                     }
                     Section {
-                        Button("Choose Application from Disk…") {
+                        Button(String(localized: "Choose Application from Disk…", bundle: .localization)) {
                             promptToChooseApp { bundleID in
                                 AppSettings.hideVideoApp(bundleID)
                             }
                         }
                     }
                 } label: {
-                    Label("Hide App…", systemImage: "plus")
+                    Label(String(localized: "Hide App…", bundle: .localization), systemImage: "plus")
                 }
             }
 
             if hiddenVideoAppBundleIDs.isEmpty {
-                Text("Optionally hide additional apps from recorded video while keeping them visible on your screen.")
+                Text("Optionally hide additional apps from recorded video while keeping them visible on your screen.", bundle: .localization)
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
             } else {
@@ -686,7 +687,7 @@ extension SettingsView {
                             .lineLimit(1)
                             .truncationMode(.middle)
                         if !AppSettings.isApplicationRunning(bundleID) {
-                            Text("Not running")
+                            Text("Not running", bundle: .localization)
                                 .font(.caption2)
                                 .foregroundStyle(AppTheme.textSecondary)
                                 .padding(.horizontal, 6)
@@ -704,7 +705,7 @@ extension SettingsView {
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .buttonStyle(.plain)
-                        .help("Show \(AppSettings.appDisplayName(for: bundleID)) in recordings")
+                        .help(String(localized: "Show \(AppSettings.appDisplayName(for: bundleID)) in recordings", bundle: .localization))
                     }
                 }
             }
@@ -729,7 +730,7 @@ extension SettingsView {
             combined.append(
                 AudioApplicationOption(
                     bundleID: current,
-                    name: "\(AppSettings.appDisplayName(for: current)) (Not running)"
+                    name: String(localized: "\(AppSettings.appDisplayName(for: current)) (Not running)", bundle: .localization)
                 )
             )
         }

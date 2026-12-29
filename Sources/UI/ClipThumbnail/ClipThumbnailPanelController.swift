@@ -1,4 +1,5 @@
 import AppKit
+import Localization
 import SwiftUI
 
 /// The floating card shown after a save (when enabled) or from the Edit last
@@ -91,9 +92,9 @@ public final class ClipThumbnailPanelController {
 
     static func durationLabel(forStoredSeconds seconds: Int) -> String {
         switch seconds {
-        case ...0: "Until dismissed"
-        case 1: "1 second"
-        default: "\(seconds) seconds"
+        case ...0: String(localized: "Until dismissed", bundle: .localization)
+        case 1: String(localized: "1 second", bundle: .localization)
+        default: String(localized: "\(seconds) seconds", bundle: .localization)
         }
     }
 

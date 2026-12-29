@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 @preconcurrency import AVFoundation
 import AVKit
+import Localization
 import Save
 import UniformTypeIdentifiers
 
@@ -67,8 +68,15 @@ final class ClipEditorSession: ObservableObject {
         )
     }
 
-    var isExporting: Bool { exports.isBusy && exports.title == "Exporting MP4" }
-    var isExportingGIF: Bool { exports.isBusy && exports.title == "Exporting GIF" }
+    private static var exportingMP4Title: String {
+        String(localized: "Exporting MP4", bundle: .localization)
+    }
+    private static var exportingGIFTitle: String {
+        String(localized: "Exporting GIF", bundle: .localization)
+    }
+
+    var isExporting: Bool { exports.isBusy && exports.title == Self.exportingMP4Title }
+    var isExportingGIF: Bool { exports.isBusy && exports.title == Self.exportingGIFTitle }
     private let securityScope: SecurityScopedAccess
     private var loadTask: Task<Void, Never>?
 
@@ -107,8 +115,8 @@ final class ClipEditorSession: ObservableObject {
                 guard !isClosed else { return }
                 isLoading = false
                 loadErrorMessage = (isPlayable && videoTracks.isEmpty)
-                    ? "This file has no video track to edit."
-                    : "This file can’t be opened in the clip editor. Choose a playable MP4, MOV, or M4V video."
+                    ? String(localized: "This file has no video track to edit.", bundle: .localization)
+                    : String(localized: "This file can’t be opened in the clip editor. Choose a playable MP4, MOV, or M4V video.", bundle: .localization)
             }
             return
         }
@@ -158,7 +166,7 @@ final class ClipEditorSession: ObservableObject {
         player?.pause()
         previewBuildID = UUID()
         gifEstimateGeneration.invalidate()
-        exports.start(source: url, title: "Exporting MP4", origin: .editor) { [exports] in
+        exports.start(source: url, title: Self.exportingMP4Title, origin: .editor) { [exports] in
             try await request.exportMP4(using: exports)
         }
     }
@@ -169,7 +177,7 @@ final class ClipEditorSession: ObservableObject {
         player?.pause()
         previewBuildID = UUID()
         gifEstimateGeneration.invalidate()
-        exports.start(source: url, title: "Exporting GIF", origin: .editor) {
+        exports.start(source: url, title: Self.exportingGIFTitle, origin: .editor) {
             try await request.exportGIF()
         }
     }
@@ -243,9 +251,12 @@ final class ClipEditorSession: ObservableObject {
 
     var gifEstimateLabel: String {
         if let gifEstimate {
-            return "Estimated size: ~" + ByteCountFormatter.string(fromByteCount: gifEstimate, countStyle: .decimal)
+            let formattedSize = ByteCountFormatter.string(fromByteCount: gifEstimate, countStyle: .decimal)
+            return String(localized: "Estimated size: ~\(formattedSize)", bundle: .localization)
         }
-        return gifEstimateFailed ? "Estimate unavailable" : "Estimating…"
+        return gifEstimateFailed
+            ? String(localized: "Estimate unavailable", bundle: .localization)
+            : String(localized: "Estimating…", bundle: .localization)
     }
 
     var estimateRequest: GIFEstimateRequest {

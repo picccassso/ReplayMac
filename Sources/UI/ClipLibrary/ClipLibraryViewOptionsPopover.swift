@@ -1,5 +1,6 @@
 import SwiftUI
 import Defaults
+import Localization
 
 struct ClipLibraryViewOptionsPopover: View {
     @Default(.clipLibraryLayout) private var layout
@@ -20,22 +21,22 @@ struct ClipLibraryViewOptionsPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("View Options")
+                Text("View Options", bundle: .localization)
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(AppTheme.textPrimary)
                 Spacer()
-                Button("Reset") {
+                Button(String(localized: "Reset", bundle: .localization)) {
                     ClipLibraryViewOptions.resetDisplayOptions()
                 }
                 .buttonStyle(.link)
                 .font(.system(size: 11, weight: .medium, design: .rounded))
-                .help("Restore default display options")
+                .help(String(localized: "Restore default display options", bundle: .localization))
             }
 
             Divider()
 
-            sectionHeader("Dates")
-            labeledPicker("Format", selection: $dateFormat) {
+            sectionHeader(String(localized: "Dates", bundle: .localization))
+            labeledPicker(String(localized: "Format", bundle: .localization), selection: $dateFormat) {
                 ForEach(ClipDateFormatStyle.allCases) { style in
                     Text(style.title).tag(style)
                 }
@@ -56,10 +57,10 @@ struct ClipLibraryViewOptionsPopover: View {
 
     private var gridOptionsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Grid Display")
+            sectionHeader(String(localized: "Grid Display", bundle: .localization))
 
             HStack(spacing: 8) {
-                Text("Card size")
+                Text("Card size", bundle: .localization)
                     .font(.system(size: 12, design: .rounded))
                     .foregroundStyle(AppTheme.textSecondary)
                     .frame(width: 66, alignment: .leading)
@@ -72,19 +73,19 @@ struct ClipLibraryViewOptionsPopover: View {
                     .frame(width: 36, alignment: .trailing)
             }
 
-            Text("Thumbnail overlays")
+            Text("Thumbnail overlays", bundle: .localization)
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
 
             LazyVGrid(columns: twoColumns, alignment: .leading, spacing: 6) {
-                Toggle("Tags", isOn: $showTagBadges)
-                Toggle("Duration", isOn: $showDurationBadge)
-                Toggle("Favorite star", isOn: $showFavoriteBadge)
+                Toggle(String(localized: "Tags", bundle: .localization), isOn: $showTagBadges)
+                Toggle(String(localized: "Duration", bundle: .localization), isOn: $showDurationBadge)
+                Toggle(String(localized: "Favorite star", bundle: .localization), isOn: $showFavoriteBadge)
             }
             .toggleStyle(.checkbox)
             .font(.system(size: 12, design: .rounded))
 
-            Text("Card subtitle")
+            Text("Card subtitle", bundle: .localization)
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
 
@@ -100,15 +101,15 @@ struct ClipLibraryViewOptionsPopover: View {
 
     private var listOptionsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("List Display")
+            sectionHeader(String(localized: "List Display", bundle: .localization))
 
-            labeledPicker("Density", selection: $tableDensity) {
+            labeledPicker(String(localized: "Density", bundle: .localization), selection: $tableDensity) {
                 ForEach(ClipTableDensity.allCases) { density in
                     Text(density.title).tag(density)
                 }
             }
 
-            Text("Visible columns")
+            Text("Visible columns", bundle: .localization)
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
 

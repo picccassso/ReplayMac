@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 @preconcurrency import AVFoundation
+import Localization
 
 enum ClipGridMetrics {
     static let cardWidthRange: ClosedRange<Double> = 180...380
@@ -159,7 +160,11 @@ struct ClipGridCard: View {
             )
         }
         .buttonStyle(.plain)
-        .help(row.userMetadata.isFavorite ? "Remove favorite" : "Mark favorite")
+        .help(
+            row.userMetadata.isFavorite
+                ? String(localized: "Remove favorite", bundle: .localization)
+                : String(localized: "Mark favorite", bundle: .localization)
+        )
     }
 
     private var hoverActions: some View {
@@ -168,22 +173,22 @@ struct ClipGridCard: View {
                 ThumbnailChromeLabel(icon: "play.fill")
             }
             .buttonStyle(.plain)
-            .help("Quick preview")
+            .help(String(localized: "Quick preview", bundle: .localization))
 
             Button(action: actions.trim) {
                 ThumbnailChromeLabel(icon: "scissors")
             }
             .buttonStyle(.plain)
-            .help("Trim & Export")
+            .help(String(localized: "Trim & Export", bundle: .localization))
 
             Menu {
-                Button("Edit Info…", systemImage: "info.circle", action: actions.editInfo)
-                Button("Copy File", systemImage: "doc.on.doc", action: actions.copyFile)
-                Button("Show in Finder", systemImage: "folder") {
+                Button(String(localized: "Edit Info…", bundle: .localization), systemImage: "info.circle", action: actions.editInfo)
+                Button(String(localized: "Copy File", bundle: .localization), systemImage: "doc.on.doc", action: actions.copyFile)
+                Button(String(localized: "Show in Finder", bundle: .localization), systemImage: "folder") {
                     NSWorkspace.shared.activateFileViewerSelecting([row.info.fileURL])
                 }
                 Divider()
-                Button("Delete Clip", systemImage: "trash", role: .destructive, action: actions.delete)
+                Button(String(localized: "Delete Clip", bundle: .localization), systemImage: "trash", role: .destructive, action: actions.delete)
                     .disabled(isProtected)
             } label: {
                 ThumbnailChromeLabel(icon: "ellipsis")
@@ -191,7 +196,7 @@ struct ClipGridCard: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("More clip actions")
+            .help(String(localized: "More clip actions", bundle: .localization))
         }
     }
 

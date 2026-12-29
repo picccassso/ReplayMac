@@ -1,6 +1,7 @@
 import Branding
 import Foundation
 import AppKit
+import Localization
 import os.log
 @preconcurrency import UserNotifications
 
@@ -41,12 +42,12 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
 
         let openAction = UNNotificationAction(
             identifier: Action.open,
-            title: "Open",
+            title: String(localized: "Open", bundle: .localization),
             options: [.foreground]
         )
         let revealAction = UNNotificationAction(
             identifier: Action.revealInFinder,
-            title: "Reveal in Finder",
+            title: String(localized: "Reveal in Finder", bundle: .localization),
             options: [.foreground]
         )
         let clipSaved = UNNotificationCategory(
@@ -57,7 +58,7 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
         )
         let chooseFolderAction = UNNotificationAction(
             identifier: Action.chooseScreenshotFolder,
-            title: "Choose Folder…",
+            title: String(localized: "Choose Folder…", bundle: .localization),
             options: [.foreground]
         )
         let screenshotFolderRequired = UNNotificationCategory(
@@ -124,8 +125,8 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
         clipDuration: TimeInterval
     ) {
         let content = UNMutableNotificationContent()
-        content.title = "Clip Saved"
-        content.body = "\(Int(clipDuration.rounded()))s clip saved as \(fileURL.lastPathComponent)"
+        content.title = String(localized: "Clip Saved", bundle: .localization)
+        content.body = String(localized: "\(Int(clipDuration.rounded()))s clip saved as \(fileURL.lastPathComponent)", bundle: .localization)
         content.sound = .default
         content.categoryIdentifier = Category.clipSaved
         content.userInfo = ["clipPath": fileURL.path(percentEncoded: false)]
@@ -143,7 +144,7 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
     }
 
     public func showSaveFailedNotification(error: String) {
-        showOperationalNotification(title: "Clip Save Failed", body: error)
+        showOperationalNotification(title: String(localized: "Clip Save Failed", bundle: .localization), body: error)
     }
 
     public func showScreenshotSavedNotification(fileURL: URL) {
@@ -178,8 +179,8 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
         fileURL: URL
     ) {
         let content = UNMutableNotificationContent()
-        content.title = "Screenshot Saved"
-        content.body = "Saved as \(fileURL.lastPathComponent)"
+        content.title = String(localized: "Screenshot Saved", bundle: .localization)
+        content.body = String(localized: "Saved as \(fileURL.lastPathComponent)", bundle: .localization)
         content.sound = .default
         content.categoryIdentifier = Category.clipSaved
         content.userInfo = ["clipPath": fileURL.path(percentEncoded: false)]
@@ -197,7 +198,7 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
     }
 
     public func showScreenshotFailedNotification(error: String) {
-        showOperationalNotification(title: "Screenshot Failed", body: error)
+        showOperationalNotification(title: String(localized: "Screenshot Failed", bundle: .localization), body: error)
     }
 
     public func showScreenshotFolderRequiredNotification() {
@@ -227,8 +228,8 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
 
     private func postScreenshotFolderRequiredNotification(center: UNUserNotificationCenter) {
         let content = UNMutableNotificationContent()
-        content.title = "No Screenshots Folder Selected"
-        content.body = "Select a screenshots folder in Settings → General before taking screenshots."
+        content.title = String(localized: "No Screenshots Folder Selected", bundle: .localization)
+        content.body = String(localized: "Select a screenshots folder in Settings → General before taking screenshots.", bundle: .localization)
         content.sound = .default
         content.categoryIdentifier = Category.screenshotFolderRequired
         content.userInfo = ["action": Action.chooseScreenshotFolder]

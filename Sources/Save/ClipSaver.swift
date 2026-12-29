@@ -1,6 +1,7 @@
 import Foundation
 @preconcurrency import AVFoundation
 import CoreMedia
+import Localization
 import os.log
 import RingBuffer
 
@@ -15,17 +16,19 @@ public enum ClipSaveError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .noSamples:
-            return "No samples available in ring buffer."
+            return String(localized: "No samples available in ring buffer.", bundle: .localization)
         case .missingFormatDescription:
-            return "First sample is missing format description."
+            return String(localized: "First sample is missing format description.", bundle: .localization)
         case .cannotAddInput:
-            return "Cannot add input to asset writer."
+            return String(localized: "Cannot add input to asset writer.", bundle: .localization)
         case .cannotStartWriting:
-            return "Failed to start asset writer."
+            return String(localized: "Failed to start asset writer.", bundle: .localization)
         case .appendFailed(let error):
-            return "Failed to append sample: \(error?.localizedDescription ?? "unknown")"
+            let detail = error?.localizedDescription ?? String(localized: "unknown", bundle: .localization)
+            return String(localized: "Failed to append sample: \(detail)", bundle: .localization)
         case .writerFailed(let error):
-            return "Asset writer failed: \(error?.localizedDescription ?? "unknown")"
+            let detail = error?.localizedDescription ?? String(localized: "unknown", bundle: .localization)
+            return String(localized: "Asset writer failed: \(detail)", bundle: .localization)
         }
     }
 }

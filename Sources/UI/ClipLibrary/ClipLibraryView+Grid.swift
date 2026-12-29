@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Localization
 
 extension ClipLibraryView {
     // MARK: Grid
@@ -11,12 +12,12 @@ extension ClipLibraryView {
             Slider(value: $gridCardWidth, in: ClipGridMetrics.cardWidthRange)
                 .controlSize(.mini)
                 .frame(width: 96)
-                .accessibilityLabel("Thumbnail size")
+                .accessibilityLabel(String(localized: "Thumbnail size", bundle: .localization))
             Image(systemName: "square.grid.2x2.fill")
                 .font(.system(size: 12))
         }
         .foregroundStyle(AppTheme.textSecondary)
-        .help("Thumbnail size")
+        .help(String(localized: "Thumbnail size", bundle: .localization))
     }
 
     /// As many columns as fit at the chosen card width; flexible items then
@@ -108,7 +109,9 @@ extension ClipLibraryView {
     }
 
     private func gridSectionHeader(for section: ClipSection, isCollapsed: Bool) -> some View {
-        let countLabel = section.clipCount == 1 ? "1 clip" : "\(section.clipCount) clips"
+        let countLabel = section.clipCount == 1
+            ? String(localized: "1 clip", bundle: .localization)
+            : String(localized: "\(section.clipCount) clips", bundle: .localization)
         let sizeLabel = ByteCountFormatter.string(fromByteCount: section.totalBytes, countStyle: .file)
 
         return Button {
@@ -144,7 +147,11 @@ extension ClipLibraryView {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(section.title), \(countLabel), \(isCollapsed ? "collapsed" : "expanded")")
+        .accessibilityLabel(
+            isCollapsed
+                ? String(localized: "\(section.title), \(countLabel), collapsed", bundle: .localization)
+                : String(localized: "\(section.title), \(countLabel), expanded", bundle: .localization)
+        )
     }
 
     private func gridCard(
@@ -181,12 +188,20 @@ extension ClipLibraryView {
         .onDrag { NSItemProvider(contentsOf: row.info.fileURL) ?? NSItemProvider() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.displayTitle)
-        .accessibilityValue("\(row.durationLabel), \(row.sizeLabel), \(row.dateLabel)\(row.userMetadata.isFavorite ? ", favorite" : "")")
+        .accessibilityValue(
+            row.userMetadata.isFavorite
+                ? String(localized: "\(row.durationLabel), \(row.sizeLabel), \(row.dateLabel), favorite", bundle: .localization)
+                : "\(row.durationLabel), \(row.sizeLabel), \(row.dateLabel)"
+        )
         .accessibilityAddTraits(state.selection.contains(row.id) ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { selectOnly(item) }
-        .accessibilityAction(named: "Quick Preview") { state.previewURL = row.info.fileURL }
-        .accessibilityAction(named: "Trim & Export") { openTrim(row.info.fileURL) }
-        .accessibilityAction(named: row.userMetadata.isFavorite ? "Remove Favorite" : "Mark Favorite") {
+        .accessibilityAction(named: String(localized: "Quick Preview", bundle: .localization)) { state.previewURL = row.info.fileURL }
+        .accessibilityAction(named: String(localized: "Trim & Export", bundle: .localization)) { openTrim(row.info.fileURL) }
+        .accessibilityAction(
+            named: row.userMetadata.isFavorite
+                ? String(localized: "Remove Favorite", bundle: .localization)
+                : String(localized: "Mark Favorite", bundle: .localization)
+        ) {
             model.toggleFavorite(row)
         }
     }

@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import CoreGraphics
 import ImageIO
+import Localization
 import UniformTypeIdentifiers
 
 /// Output width presets for GIF export. Larger keeps more detail (sharper UI
@@ -23,9 +24,9 @@ enum GIFWidth: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .small: return "Small"
-        case .medium: return "Medium"
-        case .large: return "Large"
+        case .small: return String(localized: "Small", bundle: .localization)
+        case .medium: return String(localized: "Medium", bundle: .localization)
+        case .large: return String(localized: "Large", bundle: .localization)
         }
     }
 }
@@ -38,11 +39,11 @@ enum GIFExportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noFrames:
-            return "Could not read any frames from the selected range."
+            return String(localized: "Could not read any frames from the selected range.", bundle: .localization)
         case .cannotCreateDestination:
-            return "Unable to create the GIF file."
+            return String(localized: "Unable to create the GIF file.", bundle: .localization)
         case .finalizeFailed:
-            return "Writing the GIF did not complete."
+            return String(localized: "Writing the GIF did not complete.", bundle: .localization)
         }
     }
 }

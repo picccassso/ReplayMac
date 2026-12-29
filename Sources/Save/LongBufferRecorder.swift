@@ -1,6 +1,7 @@
 import Foundation
 @preconcurrency import AVFoundation
 @preconcurrency import CoreMedia
+import Localization
 import Synchronization
 import os.log
 
@@ -15,17 +16,17 @@ public enum LongBufferRecorderError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .noSegments:
-            return "No long-buffer segments are available yet."
+            return String(localized: "No long-buffer segments are available yet.", bundle: .localization)
         case .longBufferExportAlreadyInProgress:
-            return "A long replay is already saving."
+            return String(localized: "A long replay is already saving.", bundle: .localization)
         case .segmentMissing:
-            return "A long-buffer segment disappeared before it could be saved."
+            return String(localized: "A long-buffer segment disappeared before it could be saved.", bundle: .localization)
         case .cannotAddInput:
-            return "Unable to add a track to the long-buffer writer."
+            return String(localized: "Unable to add a track to the long-buffer writer.", bundle: .localization)
         case .cannotCreateExportSession:
-            return "Unable to create the long-buffer export session."
+            return String(localized: "Unable to create the long-buffer export session.", bundle: .localization)
         case .exportFailed:
-            return "Long-buffer export did not complete."
+            return String(localized: "Long-buffer export did not complete.", bundle: .localization)
         }
     }
 }

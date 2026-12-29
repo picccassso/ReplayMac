@@ -1,5 +1,6 @@
 import SwiftUI
 import Defaults
+import Localization
 
 extension View {
     /// Offers extended replay when the replay buffer stepper reaches its
@@ -70,21 +71,21 @@ struct LongReplayTipSheet: View {
 
     private var suggestion: some View {
         VStack(alignment: .leading, spacing: 16) {
-            header(icon: "memorychip", tint: .orange, title: "5 minutes is a lot to keep in RAM")
+            header(icon: "memorychip", tint: .orange, title: String(localized: "5 minutes is a lot to keep in RAM", bundle: .localization))
 
-            Text("A 5 minute replay buffer holds about \(estimate.formattedRequired) in memory the whole time it runs, at \(Int(estimate.bitrateMbps)) Mbps.")
+            Text("A 5 minute replay buffer holds about \(estimate.formattedRequired) in memory the whole time it runs, at \(Int(estimate.bitrateMbps)) Mbps.", bundle: .localization)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("Extended replay keeps 5, 10, or 30 minutes on disk instead. Turning it on also sets the replay buffer back to \(Self.reducedBufferSeconds) seconds, so quick clips stay light on memory.")
+            Text("Extended replay keeps 5, 10, or 30 minutes on disk instead. Turning it on also sets the replay buffer back to \(Self.reducedBufferSeconds) seconds, so quick clips stay light on memory.", bundle: .localization)
                 .foregroundStyle(AppTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Toggle("Don't show this again", isOn: $dontShowAgain)
+            Toggle(String(localized: "Don't show this again", bundle: .localization), isOn: $dontShowAgain)
                 .toggleStyle(.checkbox)
 
             HStack {
                 Spacer()
-                Button("Keep 5 Minutes") {
+                Button(String(localized: "Keep 5 Minutes", bundle: .localization)) {
                     longReplayTipDismissed = dontShowAgain
                     dismiss()
                 }
@@ -92,7 +93,7 @@ struct LongReplayTipSheet: View {
                 // A plain push button: the main window's accent tint carries
                 // into sheets and would colour a glass button like the default.
 
-                Button("Use Extended Replay") {
+                Button(String(localized: "Use Extended Replay", bundle: .localization)) {
                     longReplayTipDismissed = dontShowAgain
                     longBufferWarningAccepted = true
                     longBufferEnabled = true
@@ -108,18 +109,18 @@ struct LongReplayTipSheet: View {
 
     private var confirmation: some View {
         VStack(alignment: .leading, spacing: 16) {
-            header(icon: "checkmark.circle.fill", tint: AppTheme.success, title: "Extended replay is on")
+            header(icon: "checkmark.circle.fill", tint: AppTheme.success, title: String(localized: "Extended replay is on", bundle: .localization))
 
-            Text("Your replay buffer has now been changed to \(Self.reducedBufferSeconds) seconds.")
+            Text("Your replay buffer has now been changed to \(Self.reducedBufferSeconds) seconds.", bundle: .localization)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("To save the last \(extendedDuration), use the Save extended replay hotkey (set it in Settings → Hotkeys) or the \(saveExtendedTitle) item in the menu bar. You can change the length in Settings → Video.")
+            Text("To save the last \(extendedDuration), use the Save extended replay hotkey (set it in Settings → Hotkeys) or the \(saveExtendedTitle) item in the menu bar. You can change the length in Settings → Video.", bundle: .localization)
                 .foregroundStyle(AppTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
                 Spacer()
-                Button("Done") { dismiss() }
+                Button(String(localized: "Done", bundle: .localization)) { dismiss() }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(AccentButtonStyle())
             }

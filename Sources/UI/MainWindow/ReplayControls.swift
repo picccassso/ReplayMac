@@ -1,4 +1,5 @@
 import Foundation
+import Localization
 
 /// The primary capture actions, shared by the menu bar menu and the Home page.
 /// Each action defaults to a no-op so previews and tests need no wiring.
@@ -42,66 +43,112 @@ public struct ReplayControlLabel: Equatable {
 @MainActor
 public enum ReplayControlLabels {
     public static func saveReplay(seconds: Int) -> ReplayControlLabel {
-        ReplayControlLabel(title: "Save Last \(seconds) Seconds", symbol: "arrow.down.circle.fill",
-                           accessibilityDescription: "Save replay")
+        ReplayControlLabel(
+            title: String(localized: "Save Last \(seconds) Seconds", bundle: .localization),
+            symbol: "arrow.down.circle.fill",
+            accessibilityDescription: String(localized: "Save replay", bundle: .localization)
+        )
     }
 
     public static func saveExtendedReplay(seconds: Int) -> ReplayControlLabel {
-        ReplayControlLabel(title: "Save Last \(MenuBarState.formattedDuration(TimeInterval(seconds)))",
-                           symbol: "clock.arrow.circlepath", accessibilityDescription: "Save extended replay")
+        let formatted = MenuBarState.formattedDuration(TimeInterval(seconds))
+        return ReplayControlLabel(
+            title: String(localized: "Save Last \(formatted)", bundle: .localization),
+            symbol: "clock.arrow.circlepath",
+            accessibilityDescription: String(localized: "Save extended replay", bundle: .localization)
+        )
     }
 
     public static func takeScreenshot() -> ReplayControlLabel {
-        ReplayControlLabel(title: "Take Screenshot", symbol: "camera.viewfinder",
-                           accessibilityDescription: "Take screenshot")
+        ReplayControlLabel(
+            title: String(localized: "Take Screenshot", bundle: .localization),
+            symbol: "camera.viewfinder",
+            accessibilityDescription: String(localized: "Take screenshot", bundle: .localization)
+        )
     }
 
     public static func session(isRecording: Bool) -> ReplayControlLabel {
         isRecording
-            ? ReplayControlLabel(title: "Stop & Save Session", symbol: "stop.circle.fill",
-                                 accessibilityDescription: "Session recording active")
-            : ReplayControlLabel(title: "Start Session Recording", symbol: "record.circle",
-                                 accessibilityDescription: "Session recording stopped")
+            ? ReplayControlLabel(
+                title: String(localized: "Stop & Save Session", bundle: .localization),
+                symbol: "stop.circle.fill",
+                accessibilityDescription: String(localized: "Session recording active", bundle: .localization)
+            )
+            : ReplayControlLabel(
+                title: String(localized: "Start Session Recording", bundle: .localization),
+                symbol: "record.circle",
+                accessibilityDescription: String(localized: "Session recording stopped", bundle: .localization)
+            )
     }
 
     public static func replayBuffer(isRecording: Bool) -> ReplayControlLabel {
         isRecording
-            ? ReplayControlLabel(title: "Stop Replay Buffer", symbol: "pause.circle.fill",
-                                 accessibilityDescription: "Replay buffer running")
-            : ReplayControlLabel(title: "Start Replay Buffer", symbol: "play.circle.fill",
-                                 accessibilityDescription: "Replay buffer stopped")
+            ? ReplayControlLabel(
+                title: String(localized: "Stop Replay Buffer", bundle: .localization),
+                symbol: "pause.circle.fill",
+                accessibilityDescription: String(localized: "Replay buffer running", bundle: .localization)
+            )
+            : ReplayControlLabel(
+                title: String(localized: "Start Replay Buffer", bundle: .localization),
+                symbol: "play.circle.fill",
+                accessibilityDescription: String(localized: "Replay buffer stopped", bundle: .localization)
+            )
     }
 
     public static func microphone(isEnabled: Bool, isMuted: Bool) -> ReplayControlLabel {
         if !isEnabled {
-            return ReplayControlLabel(title: "Enable & Unmute Microphone", symbol: "mic.slash",
-                                      accessibilityDescription: "Microphone disabled")
+            return ReplayControlLabel(
+                title: String(localized: "Enable & Unmute Microphone", bundle: .localization),
+                symbol: "mic.slash",
+                accessibilityDescription: String(localized: "Microphone disabled", bundle: .localization)
+            )
         }
         return isMuted
-            ? ReplayControlLabel(title: "Unmute Microphone", symbol: "mic.slash.fill",
-                                 accessibilityDescription: "Microphone muted")
-            : ReplayControlLabel(title: "Mute Microphone", symbol: "mic.fill",
-                                 accessibilityDescription: "Microphone active")
+            ? ReplayControlLabel(
+                title: String(localized: "Unmute Microphone", bundle: .localization),
+                symbol: "mic.slash.fill",
+                accessibilityDescription: String(localized: "Microphone muted", bundle: .localization)
+            )
+            : ReplayControlLabel(
+                title: String(localized: "Mute Microphone", bundle: .localization),
+                symbol: "mic.fill",
+                accessibilityDescription: String(localized: "Microphone active", bundle: .localization)
+            )
     }
 
     public static func camera(isEnabled: Bool) -> ReplayControlLabel {
         isEnabled
-            ? ReplayControlLabel(title: "Hide Camera Overlay", symbol: "video.slash.fill",
-                                 accessibilityDescription: "Camera overlay enabled")
-            : ReplayControlLabel(title: "Show Camera Overlay", symbol: "video.fill",
-                                 accessibilityDescription: "Camera overlay disabled")
+            ? ReplayControlLabel(
+                title: String(localized: "Hide Camera Overlay", bundle: .localization),
+                symbol: "video.slash.fill",
+                accessibilityDescription: String(localized: "Camera overlay enabled", bundle: .localization)
+            )
+            : ReplayControlLabel(
+                title: String(localized: "Show Camera Overlay", bundle: .localization),
+                symbol: "video.fill",
+                accessibilityDescription: String(localized: "Camera overlay disabled", bundle: .localization)
+            )
     }
 
     public static func systemAudio(isEnabled: Bool, isMuted: Bool) -> ReplayControlLabel {
         if !isEnabled {
-            return ReplayControlLabel(title: "Enable & Unmute System Audio", symbol: "speaker.slash",
-                                      accessibilityDescription: "System audio disabled")
+            return ReplayControlLabel(
+                title: String(localized: "Enable & Unmute System Audio", bundle: .localization),
+                symbol: "speaker.slash",
+                accessibilityDescription: String(localized: "System audio disabled", bundle: .localization)
+            )
         }
         return isMuted
-            ? ReplayControlLabel(title: "Unmute System Audio", symbol: "speaker.slash.fill",
-                                 accessibilityDescription: "System audio muted")
-            : ReplayControlLabel(title: "Mute System Audio", symbol: "speaker.wave.2.fill",
-                                 accessibilityDescription: "System audio active")
+            ? ReplayControlLabel(
+                title: String(localized: "Unmute System Audio", bundle: .localization),
+                symbol: "speaker.slash.fill",
+                accessibilityDescription: String(localized: "System audio muted", bundle: .localization)
+            )
+            : ReplayControlLabel(
+                title: String(localized: "Mute System Audio", bundle: .localization),
+                symbol: "speaker.wave.2.fill",
+                accessibilityDescription: String(localized: "System audio active", bundle: .localization)
+            )
     }
 
     public static func appAudioMute(
@@ -111,42 +158,44 @@ public enum ReplayControlLabels {
     ) -> ReplayControlLabel {
         if !isSystemAudioEnabled {
             return ReplayControlLabel(
-                title: "Mute App Audio",
+                title: String(localized: "Mute App Audio", bundle: .localization),
                 symbol: "speaker.slash",
-                accessibilityDescription: "System audio disabled"
+                accessibilityDescription: String(localized: "System audio disabled", bundle: .localization)
             )
         }
         if isPerAppMode {
             return ReplayControlLabel(
-                title: "Selected App Audio",
+                title: String(localized: "Selected App Audio", bundle: .localization),
                 symbol: "app.badge.checkmark.fill",
-                accessibilityDescription: "Selected app audio mode active"
+                accessibilityDescription: String(localized: "Selected app audio mode active", bundle: .localization)
             )
         }
         if mutedCount == 1 {
             return ReplayControlLabel(
-                title: "1 App Muted",
+                title: String(localized: "1 App Muted", bundle: .localization),
                 symbol: "speaker.slash.circle.fill",
-                accessibilityDescription: "1 application muted"
+                accessibilityDescription: String(localized: "1 application muted", bundle: .localization)
             )
         }
         if mutedCount > 1 {
             return ReplayControlLabel(
-                title: "\(mutedCount) Apps Muted",
+                title: String(localized: "\(mutedCount) Apps Muted", bundle: .localization),
                 symbol: "speaker.slash.circle.fill",
-                accessibilityDescription: "\(mutedCount) applications muted"
+                accessibilityDescription: String(localized: "\(mutedCount) applications muted", bundle: .localization)
             )
         }
         return ReplayControlLabel(
-            title: "Mute App Audio",
+            title: String(localized: "Mute App Audio", bundle: .localization),
             symbol: "speaker.wave.2.bubble.fill",
-            accessibilityDescription: "Mute application audio"
+            accessibilityDescription: String(localized: "Mute application audio", bundle: .localization)
         )
     }
 
     public static func mutedAppsMenuTitle(mutedCount: Int) -> String {
-        guard mutedCount > 0 else { return "Mute App Audio" }
-        return mutedCount == 1 ? "Mute App Audio (1 Muted)" : "Mute App Audio (\(mutedCount) Muted)"
+        guard mutedCount > 0 else { return String(localized: "Mute App Audio", bundle: .localization) }
+        return mutedCount == 1
+            ? String(localized: "Mute App Audio (1 Muted)", bundle: .localization)
+            : String(localized: "Mute App Audio (\(mutedCount) Muted)", bundle: .localization)
     }
 
     public static func audioAndCameraMenu(
@@ -158,7 +207,9 @@ public enum ReplayControlLabels {
         mutedAppCount: Int,
         isCameraOverlayEnabled: Bool
     ) -> ReplayControlLabel {
-        let baseTitle = includesCamera ? "Audio & Camera" : "Audio"
+        let baseTitle = includesCamera
+            ? String(localized: "Audio & Camera", bundle: .localization)
+            : String(localized: "Audio", bundle: .localization)
         let effectiveMicMuted = isMicrophoneEnabled && isMicrophoneMuted
         let effectiveSysMuted = isSystemAudioEnabled && isSystemAudioMuted
         let effectiveMutedApps = isSystemAudioEnabled ? mutedAppCount : 0
@@ -166,37 +217,37 @@ public enum ReplayControlLabels {
         var details: [String] = []
         var accessibleDetails: [String] = []
         if !isMicrophoneEnabled && !isSystemAudioEnabled {
-            details.append("Audio Off")
-            accessibleDetails.append("Microphone and system audio disabled")
+            details.append(String(localized: "Audio Off", bundle: .localization))
+            accessibleDetails.append(String(localized: "Microphone and system audio disabled", bundle: .localization))
         } else if effectiveMicMuted && effectiveSysMuted {
-            details.append("Muted")
-            accessibleDetails.append("Microphone and system audio muted")
+            details.append(String(localized: "Muted", bundle: .localization))
+            accessibleDetails.append(String(localized: "Microphone and system audio muted", bundle: .localization))
         } else {
             if !isMicrophoneEnabled {
-                details.append("Mic Off")
-                accessibleDetails.append("Microphone disabled")
+                details.append(String(localized: "Mic Off", bundle: .localization))
+                accessibleDetails.append(String(localized: "Microphone disabled", bundle: .localization))
             } else if effectiveMicMuted {
-                details.append("Mic Muted")
-                accessibleDetails.append("Microphone muted")
+                details.append(String(localized: "Mic Muted", bundle: .localization))
+                accessibleDetails.append(String(localized: "Microphone muted", bundle: .localization))
             }
 
             if !isSystemAudioEnabled {
-                details.append("System Off")
-                accessibleDetails.append("System audio disabled")
+                details.append(String(localized: "System Off", bundle: .localization))
+                accessibleDetails.append(String(localized: "System audio disabled", bundle: .localization))
             } else if effectiveSysMuted {
-                details.append("System Muted")
-                accessibleDetails.append("System audio muted")
+                details.append(String(localized: "System Muted", bundle: .localization))
+                accessibleDetails.append(String(localized: "System audio muted", bundle: .localization))
             } else if effectiveMutedApps == 1 {
-                details.append("1 App Muted")
-                accessibleDetails.append("1 application muted")
+                details.append(String(localized: "1 App Muted", bundle: .localization))
+                accessibleDetails.append(String(localized: "1 application muted", bundle: .localization))
             } else if effectiveMutedApps > 1 {
-                details.append("\(effectiveMutedApps) Apps Muted")
-                accessibleDetails.append("\(effectiveMutedApps) applications muted")
+                details.append(String(localized: "\(effectiveMutedApps) Apps Muted", bundle: .localization))
+                accessibleDetails.append(String(localized: "\(effectiveMutedApps) applications muted", bundle: .localization))
             }
         }
         if includesCamera && isCameraOverlayEnabled {
-            details.append("Camera On")
-            accessibleDetails.append("Camera overlay on")
+            details.append(String(localized: "Camera On", bundle: .localization))
+            accessibleDetails.append(String(localized: "Camera overlay on", bundle: .localization))
         }
 
         let title = details.isEmpty ? baseTitle : "\(baseTitle) (\(details.joined(separator: ", ")))"
@@ -263,18 +314,21 @@ public enum ReplayControlLabels {
         guard isRecording || isSessionRecording else { return nil }
         var parts: [String] = []
         if isSessionRecording && isRecording {
-            parts.append("Session \(sessionDuration)")
-            parts.append("Buffer \(recordingDuration)")
+            parts.append(String(localized: "Session \(sessionDuration)", bundle: .localization))
+            parts.append(String(localized: "Buffer \(recordingDuration)", bundle: .localization))
         } else if isSessionRecording {
-            parts.append("Session")
+            parts.append(String(localized: "Session", bundle: .localization))
             parts.append(sessionDuration)
         } else {
-            parts.append("Recording")
+            parts.append(String(localized: "Recording", bundle: .localization))
             parts.append(recordingDuration)
         }
         if let displayName, !displayName.isEmpty {
-            let fallbackSuffix = isFallbackDisplay ? " (Fallback)" : ""
-            parts.append("\(displayName)\(fallbackSuffix)")
+            if isFallbackDisplay {
+                parts.append(String(localized: "\(displayName) (Fallback)", bundle: .localization))
+            } else {
+                parts.append(displayName)
+            }
         }
         return parts.joined(separator: " · ")
     }
@@ -295,7 +349,7 @@ public enum ReplayControlLabels {
             let extCap = TimeInterval(extendedCapSeconds)
             let extAvailable = min(max(0, extendedElapsedSeconds), extCap)
             let extRange = "\(MenuBarState.formattedDuration(extAvailable))/\(MenuBarState.formattedDuration(extCap))"
-            var line = "Buffer \(quickRange) · \(memory) · Ext \(extRange)"
+            var line = String(localized: "Buffer \(quickRange) · \(memory) · Ext \(extRange)", bundle: .localization)
             let useQuickForStatus = quickAvailable < quickCap
             if let suffix = fillSuffix(
                 isRecording: isRecording,
@@ -306,7 +360,7 @@ public enum ReplayControlLabels {
             }
             return line
         }
-        var line = "Buffer \(quickRange) · \(memory)"
+        var line = String(localized: "Buffer \(quickRange) · \(memory)", bundle: .localization)
         if let suffix = fillSuffix(isRecording: isRecording, available: quickAvailable, capSeconds: capSeconds) {
             line += " (\(suffix))"
         }
@@ -327,14 +381,17 @@ public enum ReplayControlLabels {
 
     public static func fillSuffix(isRecording: Bool, available: TimeInterval, capSeconds: Int) -> String? {
         guard isRecording else { return nil }
-        return available < TimeInterval(capSeconds) ? "filling…" : "ready"
+        return available < TimeInterval(capSeconds)
+            ? String(localized: "filling…", bundle: .localization)
+            : String(localized: "ready", bundle: .localization)
     }
 
     public static func quickReplayLine(bufferedSeconds: TimeInterval, capSeconds: Int,
                                        memory: String, isRecording: Bool) -> String {
         let available = quickReplayAvailable(bufferedSeconds: bufferedSeconds, capSeconds: capSeconds)
-        var line = "Quick replay: \(MenuBarState.formattedDuration(available)) / "
-            + "\(MenuBarState.formattedDuration(TimeInterval(capSeconds))) · \(memory)"
+        let availableText = MenuBarState.formattedDuration(available)
+        let capText = MenuBarState.formattedDuration(TimeInterval(capSeconds))
+        var line = String(localized: "Quick replay: \(availableText) / \(capText) · \(memory)", bundle: .localization)
         if let suffix = fillSuffix(isRecording: isRecording, available: available, capSeconds: capSeconds) {
             line += " (\(suffix))"
         }
@@ -344,8 +401,9 @@ public enum ReplayControlLabels {
     public static func extendedReplayLine(elapsedSeconds: TimeInterval, capSeconds: Int,
                                           isRecording: Bool) -> String {
         let available = min(elapsedSeconds, TimeInterval(capSeconds))
-        var line = "Extended replay: \(MenuBarState.formattedDuration(available)) / "
-            + "\(MenuBarState.formattedDuration(TimeInterval(capSeconds)))"
+        let availableText = MenuBarState.formattedDuration(available)
+        let capText = MenuBarState.formattedDuration(TimeInterval(capSeconds))
+        var line = String(localized: "Extended replay: \(availableText) / \(capText)", bundle: .localization)
         if let suffix = fillSuffix(isRecording: isRecording, available: available, capSeconds: capSeconds) {
             line += " (\(suffix))"
         }

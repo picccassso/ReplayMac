@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import Combine
 import Foundation
+import Localization
 
 public enum ClipExportOrigin: Equatable, Sendable {
     case mainWindow
@@ -100,9 +101,9 @@ public final class ClipExportCoordinator: ObservableObject {
                     onExportCompleted?(url)
                 }
             } catch is CancellationError {
-                self.title = "Export cancelled"
+                self.title = String(localized: "Export cancelled", bundle: .localization)
             } catch {
-                if Task.isCancelled { self.title = "Export cancelled" }
+                if Task.isCancelled { self.title = String(localized: "Export cancelled", bundle: .localization) }
                 else {
                     errorMessage = error.localizedDescription
                     resultSourceURL = canonicalSource
@@ -257,5 +258,7 @@ public final class ClipExportCoordinator: ObservableObject {
 
 enum ExportFileError: LocalizedError {
     case sourceOverwrite
-    var errorDescription: String? { "Choose a different file name. The source clip cannot be overwritten." }
+    var errorDescription: String? {
+        String(localized: "Choose a different file name. The source clip cannot be overwritten.", bundle: .localization)
+    }
 }

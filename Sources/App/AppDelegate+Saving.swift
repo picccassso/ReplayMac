@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import Capture
+import Localization
 import os
 import Save
 import UI
@@ -135,7 +136,7 @@ extension AppDelegate {
             NotificationManager.shared.showSaveFailedNotification(error: error.localizedDescription)
             companionServer.broadcastActionFeedback(
                 kind: .error,
-                title: "Save Failed",
+                title: String(localized: "Save Failed", bundle: .localization),
                 message: error.localizedDescription
             )
             clipSaveLogger.error("Failed to save clip: \(String(describing: error), privacy: .public)")
@@ -144,8 +145,8 @@ extension AppDelegate {
 
     func saveConfiguredLongBufferClip(lastSeconds: TimeInterval) async {
         guard AppSettings.longBufferEnabled else {
-            let title = "Long Buffer Disabled"
-            let body = "Enable Extended replay buffer in Settings > Video before saving a long clip."
+            let title = String(localized: "Long Buffer Disabled", bundle: .localization)
+            let body = String(localized: "Enable Extended replay buffer in Settings > Video before saving a long clip.", bundle: .localization)
             NotificationManager.shared.showOperationalNotification(title: title, body: body)
             companionServer.broadcastActionFeedback(kind: .error, title: title, message: body)
             return
@@ -212,8 +213,8 @@ extension AppDelegate {
         } catch LongBufferRecorderError.longBufferExportAlreadyInProgress {
             menuBarState.finishSaving(success: false)
             statusItemController.refreshPresentation()
-            let title = "Long Replay Already Saving"
-            let body = "A long replay is already saving. Wait for it to finish before saving another."
+            let title = String(localized: "Long Replay Already Saving", bundle: .localization)
+            let body = String(localized: "A long replay is already saving. Wait for it to finish before saving another.", bundle: .localization)
             NotificationManager.shared.showOperationalNotification(title: title, body: body)
             companionServer.broadcastActionFeedback(kind: .info, title: title, message: body)
         } catch {
@@ -222,7 +223,7 @@ extension AppDelegate {
             NotificationManager.shared.showSaveFailedNotification(error: error.localizedDescription)
             companionServer.broadcastActionFeedback(
                 kind: .error,
-                title: "Extended Save Failed",
+                title: String(localized: "Extended Save Failed", bundle: .localization),
                 message: error.localizedDescription
             )
             clipSaveLogger.error("Failed to save long-buffer clip: \(String(describing: error), privacy: .public)")
@@ -279,15 +280,15 @@ extension AppDelegate {
     func selectedOutputDirectoryOrNotify() -> URL? {
         OutputDirectoryAccess.ensureAccessIfNeeded()
         guard let outputDirectory = AppSettings.outputDirectoryURL else {
-            let title = "Choose an Output Folder"
-            let body = "Open Settings and choose the folder where clips should be saved."
+            let title = String(localized: "Choose an Output Folder", bundle: .localization)
+            let body = String(localized: "Open Settings and choose the folder where clips should be saved.", bundle: .localization)
             NotificationManager.shared.showOperationalNotification(title: title, body: body)
             companionServer.broadcastActionFeedback(kind: .error, title: title, message: body)
             return nil
         }
         if let volumeName = SavePreflight.unmountedExternalVolumeName(for: outputDirectory) {
-            let title = "Output Drive Disconnected"
-            let body = "Connect “\(volumeName)” or choose a different output folder in Settings."
+            let title = String(localized: "Output Drive Disconnected", bundle: .localization)
+            let body = String(localized: "Connect “\(volumeName)” or choose a different output folder in Settings.", bundle: .localization)
             NotificationManager.shared.showOperationalNotification(title: title, body: body)
             companionServer.broadcastActionFeedback(kind: .error, title: title, message: body)
             return nil
@@ -308,8 +309,8 @@ extension AppDelegate {
         guard !isScreenshotInProgress else {
             companionServer.broadcastActionFeedback(
                 kind: .info,
-                title: "Screenshot In Progress",
-                message: "Wait for the current screenshot to finish."
+                title: String(localized: "Screenshot In Progress", bundle: .localization),
+                message: String(localized: "Wait for the current screenshot to finish.", bundle: .localization)
             )
             return
         }
@@ -360,7 +361,7 @@ extension AppDelegate {
 
             companionServer.broadcastActionFeedback(
                 kind: .success,
-                title: "Screenshot Saved",
+                title: String(localized: "Screenshot Saved", bundle: .localization),
                 message: saved.url.lastPathComponent
             )
 
@@ -369,7 +370,7 @@ extension AppDelegate {
             NotificationManager.shared.showScreenshotFailedNotification(error: error.localizedDescription)
             companionServer.broadcastActionFeedback(
                 kind: .error,
-                title: "Screenshot Failed",
+                title: String(localized: "Screenshot Failed", bundle: .localization),
                 message: error.localizedDescription
             )
             clipSaveLogger.error("Failed to save screenshot: \(String(describing: error), privacy: .public)")
@@ -389,10 +390,10 @@ extension AppDelegate {
             if showModalWarningIfUnset {
                 let alert = NSAlert()
                 alert.alertStyle = .warning
-                alert.messageText = "No Screenshots Folder Selected"
-                alert.informativeText = "You haven't selected a folder for screenshots yet. Choose a screenshots folder before taking screenshots."
-                alert.addButton(withTitle: "Choose Folder…")
-                alert.addButton(withTitle: "Cancel")
+                alert.messageText = String(localized: "No Screenshots Folder Selected", bundle: .localization)
+                alert.informativeText = String(localized: "You haven't selected a folder for screenshots yet. Choose a screenshots folder before taking screenshots.", bundle: .localization)
+                alert.addButton(withTitle: String(localized: "Choose Folder…", bundle: .localization))
+                alert.addButton(withTitle: String(localized: "Cancel", bundle: .localization))
 
                 NSApp.activate(ignoringOtherApps: true)
                 if alert.runModal() == .alertFirstButtonReturn {
@@ -406,14 +407,14 @@ extension AppDelegate {
             }
             companionServer.broadcastActionFeedback(
                 kind: .error,
-                title: "No Screenshots Folder",
-                message: "Choose a screenshots folder in Settings on your Mac."
+                title: String(localized: "No Screenshots Folder", bundle: .localization),
+                message: String(localized: "Choose a screenshots folder in Settings on your Mac.", bundle: .localization)
             )
             return nil
         }
         if let volumeName = SavePreflight.unmountedExternalVolumeName(for: screenshotDirectory) {
-            let title = "Screenshots Drive Disconnected"
-            let body = "Connect “\(volumeName)” or choose a different screenshots folder in Settings."
+            let title = String(localized: "Screenshots Drive Disconnected", bundle: .localization)
+            let body = String(localized: "Connect “\(volumeName)” or choose a different screenshots folder in Settings.", bundle: .localization)
             NotificationManager.shared.showOperationalNotification(title: title, body: body)
             companionServer.broadcastActionFeedback(kind: .error, title: title, message: body)
             return nil

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Localization
 
 private extension ClipSectionItem {
     var sortTitle: String { row.displayTitle }
@@ -34,12 +35,16 @@ extension ClipLibraryView {
                             .foregroundStyle(row.userMetadata.isFavorite ? .yellow : AppTheme.textSecondary)
                     }
                     .buttonStyle(.plain)
-                    .help(row.userMetadata.isFavorite ? "Remove favorite" : "Mark favorite")
+                    .help(
+                        row.userMetadata.isFavorite
+                            ? String(localized: "Remove favorite", bundle: .localization)
+                            : String(localized: "Mark favorite", bundle: .localization)
+                    )
                 }
                 .width(28)
             }
 
-            TableColumn("Clip", value: \.sortTitle) { item in
+            TableColumn(String(localized: "Clip", bundle: .localization), value: \.sortTitle) { item in
                 let row = item.row
                 HStack(spacing: density == .compact ? 9 : 12) {
                     ClipThumbnailView(image: row.thumbnail, size: density.thumbnailSize)
@@ -58,7 +63,7 @@ extension ClipLibraryView {
             .width(min: 200, ideal: 250)
 
             if visibleColumns.contains(.tags) {
-                TableColumn("Tags") { item in
+                TableColumn(String(localized: "Tags", bundle: .localization)) { item in
                     let row = item.row
                     Text(row.tagsLabel)
                         .lineLimit(1)
@@ -69,7 +74,7 @@ extension ClipLibraryView {
             }
 
             if visibleColumns.contains(.duration) {
-                TableColumn("Duration", value: \.sortDuration) { item in
+                TableColumn(String(localized: "Duration", bundle: .localization), value: \.sortDuration) { item in
                     Text(item.row.durationLabel)
                         .font(.system(size: density.cellFontSize, weight: .medium, design: .rounded))
                         .monospacedDigit()
@@ -79,7 +84,7 @@ extension ClipLibraryView {
             }
 
             if visibleColumns.contains(.size) {
-                TableColumn("Size", value: \.sortSize) { item in
+                TableColumn(String(localized: "Size", bundle: .localization), value: \.sortSize) { item in
                     Text(item.row.sizeLabel)
                         .font(.system(size: density.cellFontSize, weight: .medium, design: .rounded))
                         .foregroundStyle(AppTheme.textSecondary)
@@ -88,7 +93,7 @@ extension ClipLibraryView {
             }
 
             if visibleColumns.contains(.resolution) {
-                TableColumn("Resolution") { item in
+                TableColumn(String(localized: "Resolution", bundle: .localization)) { item in
                     Text(item.row.resolutionLabel ?? "—")
                         .font(.system(size: density.cellFontSize, weight: .medium, design: .rounded))
                         .foregroundStyle(AppTheme.textSecondary)
@@ -97,7 +102,7 @@ extension ClipLibraryView {
             }
 
             if visibleColumns.contains(.created) {
-                TableColumn("Created", value: \.sortDate) { item in
+                TableColumn(String(localized: "Created", bundle: .localization), value: \.sortDate) { item in
                     let dateText = ClipLibraryFormatter.formatDate(
                         item.row.info.creationDate,
                         style: currentDateFormat,
@@ -113,7 +118,7 @@ extension ClipLibraryView {
             }
 
             if visibleColumns.contains(.notes) {
-                TableColumn("Notes") { item in
+                TableColumn(String(localized: "Notes", bundle: .localization)) { item in
                     let notes = item.row.userMetadata.notes.trimmingCharacters(in: .whitespacesAndNewlines)
                     Text(notes.isEmpty ? "—" : notes)
                         .lineLimit(1)
@@ -124,29 +129,29 @@ extension ClipLibraryView {
                 .width(min: 90, ideal: 150)
             }
 
-            TableColumn("Actions") { item in
+            TableColumn(String(localized: "Actions", bundle: .localization)) { item in
                 let row = item.row
                 HStack(spacing: 10) {
                     IconActionButton(icon: "play.fill", color: AppTheme.accent) {
                         state.previewURL = row.info.fileURL
                     }
-                    .help("Quick preview")
+                    .help(String(localized: "Quick preview", bundle: .localization))
 
                     IconActionButton(icon: "scissors", color: AppTheme.accentSecondary) {
                         openTrim(row.info.fileURL)
                     }
-                    .help("Trim & Export")
+                    .help(String(localized: "Trim & Export", bundle: .localization))
 
                     ClipShareLink(url: row.info.fileURL)
 
                     Menu {
-                        Button("Edit Info…", systemImage: "info.circle") { editInfo(for: row) }
-                        Button("Copy File", systemImage: "doc.on.doc") { copyFile(row.info.fileURL) }
-                        Button("Show in Finder", systemImage: "folder") {
+                        Button(String(localized: "Edit Info…", bundle: .localization), systemImage: "info.circle") { editInfo(for: row) }
+                        Button(String(localized: "Copy File", bundle: .localization), systemImage: "doc.on.doc") { copyFile(row.info.fileURL) }
+                        Button(String(localized: "Show in Finder", bundle: .localization), systemImage: "folder") {
                             NSWorkspace.shared.activateFileViewerSelecting([row.info.fileURL])
                         }
                         Divider()
-                        Button("Delete Clip", systemImage: "trash", role: .destructive) { requestDelete([row]) }
+                        Button(String(localized: "Delete Clip", bundle: .localization), systemImage: "trash", role: .destructive) { requestDelete([row]) }
                             .disabled(windowState.isProtected(row.info.fileURL))
                     } label: {
                         IconActionLabel(icon: "ellipsis", color: AppTheme.textSecondary)
@@ -154,8 +159,8 @@ extension ClipLibraryView {
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
-                    .help("More clip actions")
-                    .accessibilityLabel("More actions for \(row.displayTitle)")
+                    .help(String(localized: "More clip actions", bundle: .localization))
+                    .accessibilityLabel(String(localized: "More actions for \(row.displayTitle)", bundle: .localization))
                 }
             }
             .width(164)
@@ -193,7 +198,9 @@ extension ClipLibraryView {
     }
 
     private func tableSectionHeader(for section: ClipSection) -> some View {
-        let countLabel = section.clipCount == 1 ? "1 clip" : "\(section.clipCount) clips"
+        let countLabel = section.clipCount == 1
+            ? String(localized: "1 clip", bundle: .localization)
+            : String(localized: "\(section.clipCount) clips", bundle: .localization)
         let sizeLabel = ByteCountFormatter.string(fromByteCount: section.totalBytes, countStyle: .file)
         return HStack(spacing: 6) {
             if let icon = section.systemImage {
@@ -340,7 +347,7 @@ private struct ClipShareLink: View {
             IconActionLabel(icon: "square.and.arrow.up", color: AppTheme.accent)
         }
         .buttonStyle(.plain)
-        .help("Share clip")
+        .help(String(localized: "Share clip", bundle: .localization))
     }
 }
 

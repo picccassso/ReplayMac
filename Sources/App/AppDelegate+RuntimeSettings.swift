@@ -5,6 +5,7 @@ import Capture
 import Defaults
 import Encode
 import Feedback
+import Localization
 import os
 import UI
 
@@ -357,8 +358,8 @@ extension AppDelegate {
         } catch {
             runtimeSettingsLogger.error("Failed to apply runtime settings: \(String(describing: error), privacy: .public)")
             NotificationManager.shared.showOperationalNotification(
-                title: "Capture Settings Failed",
-                body: "\(AppBranding.name) could not apply the new capture settings cleanly. Recording is restarting."
+                title: String(localized: "Capture Settings Failed", bundle: .localization),
+                body: String(localized: "\(AppBranding.name) could not apply the new capture settings cleanly. Recording is restarting.", bundle: .localization)
             )
             await restartFullPipeline()
         }
@@ -585,8 +586,8 @@ extension AppDelegate {
             } catch {
                 await perAppAudioCapture.stop()
                 NotificationManager.shared.showOperationalNotification(
-                    title: "Per-App Audio Unavailable",
-                    body: "No system audio will be captured for this session. \(error.localizedDescription)"
+                    title: String(localized: "Per-App Audio Unavailable", bundle: .localization),
+                    body: String(localized: "No system audio will be captured for this session. \(error.localizedDescription)", bundle: .localization)
                 )
             }
             return
@@ -687,7 +688,7 @@ extension AppDelegate {
                 } catch {
                     runtimeSettingsLogger.error("Failed to restart mic capture: \(String(describing: error), privacy: .public)")
                     NotificationManager.shared.showOperationalNotification(
-                        title: "Microphone Unavailable",
+                        title: String(localized: "Microphone Unavailable", bundle: .localization),
                         body: error.localizedDescription
                     )
                 }
@@ -706,8 +707,8 @@ extension AppDelegate {
         guard !hasNotifiedMicDenied else { return }
         hasNotifiedMicDenied = true
         NotificationManager.shared.showOperationalNotification(
-            title: "Microphone Access Denied",
-            body: "Clips will not include a microphone track. Enable microphone access in System Settings → Privacy & Security → Microphone."
+            title: String(localized: "Microphone Access Denied", bundle: .localization),
+            body: String(localized: "Clips will not include a microphone track. Enable microphone access in System Settings → Privacy & Security → Microphone.", bundle: .localization)
         )
     }
 
@@ -736,8 +737,8 @@ extension AppDelegate {
                 } catch {
                     runtimeSettingsLogger.error("Failed to restart camera capture: \(String(describing: error), privacy: .public)")
                     NotificationManager.shared.showOperationalNotification(
-                        title: "Camera Unavailable",
-                        body: "Recording continues without the camera overlay. \(error.localizedDescription)"
+                        title: String(localized: "Camera Unavailable", bundle: .localization),
+                        body: String(localized: "Recording continues without the camera overlay. \(error.localizedDescription)", bundle: .localization)
                     )
                 }
             } else {
@@ -756,8 +757,8 @@ extension AppDelegate {
         guard !hasNotifiedCameraDenied else { return }
         hasNotifiedCameraDenied = true
         NotificationManager.shared.showOperationalNotification(
-            title: "Camera Access Denied",
-            body: "Clips will not include a camera overlay. Enable camera access in System Settings → Privacy & Security → Camera."
+            title: String(localized: "Camera Access Denied", bundle: .localization),
+            body: String(localized: "Clips will not include a camera overlay. Enable camera access in System Settings → Privacy & Security → Camera.", bundle: .localization)
         )
     }
 

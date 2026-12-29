@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import Localization
 import os.log
 
 public struct PairedDevice: Codable, Identifiable, Equatable, Hashable, Sendable {
@@ -155,7 +156,7 @@ public final class CompanionPairingManager: ObservableObject {
 
     /// Records the name a phone reports, unless the user has renamed it on the Mac.
     public func refreshReportedName(id: String, name: String) {
-        let cleanName = name.isEmpty ? "Companion Device" : name
+        let cleanName = name.isEmpty ? String(localized: "Companion Device", bundle: .localization) : name
         if let idx = pairedDevices.firstIndex(where: { $0.id == id }) {
             let existing = pairedDevices[idx]
             let resolvedName = (existing.isCustomName == true) ? existing.name : cleanName
@@ -204,7 +205,7 @@ public final class CompanionPairingManager: ObservableObject {
     /// Approving does not pair the device: call ``approveDevice(id:name:)``.
     public func requestApproval(id: String, name: String, code: String) async -> PairingPromptResult {
         guard activePrompt == nil else { return .cancelled }
-        let displayName = name.isEmpty ? "Companion Device" : name
+        let displayName = name.isEmpty ? String(localized: "Companion Device", bundle: .localization) : name
 
         return await withCheckedContinuation { continuation in
             let prompt = ActivePrompt(deviceId: id, continuation: continuation)
@@ -276,13 +277,13 @@ private final class PairingAlert: NSObject {
         self.onDecision = onDecision
         super.init()
 
-        alert.messageText = "Allow “\(displayName)” to connect?"
-        alert.informativeText = "Only allow it if the device shows this code. It will be able to start and stop recording, save and delete clips, and see clip previews on this Mac."
+        alert.messageText = String(localized: "Allow “\(displayName)” to connect?", bundle: .localization)
+        alert.informativeText = String(localized: "Only allow it if the device shows this code. It will be able to start and stop recording, save and delete clips, and see clip previews on this Mac.", bundle: .localization)
         alert.alertStyle = .informational
         alert.accessoryView = Self.codeLabel(code)
 
-        let allow = alert.addButton(withTitle: "Allow")
-        let deny = alert.addButton(withTitle: "Deny")
+        let allow = alert.addButton(withTitle: String(localized: "Allow", bundle: .localization))
+        let deny = alert.addButton(withTitle: String(localized: "Deny", bundle: .localization))
         // Allow has to be clicked: a stray Return mid-game must not pair a device.
         allow.keyEquivalent = ""
         deny.keyEquivalent = "\u{1b}"
@@ -314,7 +315,7 @@ private final class PairingAlert: NSObject {
         let label = NSTextField(labelWithString: spaced)
         label.font = .monospacedDigitSystemFont(ofSize: 28, weight: .semibold)
         label.alignment = .center
-        label.setAccessibilityLabel("Pairing code \(spaced)")
+        label.setAccessibilityLabel(String(localized: "Pairing code \(spaced)", bundle: .localization))
         label.frame = NSRect(x: 0, y: 0, width: 220, height: 36)
         return label
     }

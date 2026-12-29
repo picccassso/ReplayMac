@@ -1,6 +1,7 @@
 import AppKit
 import Branding
 import Defaults
+import Localization
 import SwiftUI
 
 /// Preset selection cards displayed in Onboarding and Settings → General.
@@ -26,9 +27,9 @@ public struct ExperiencePresetCardsView: View {
             if showsHeader {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("App Experience")
+                        Text("App Experience", bundle: .localization)
                             .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        Text("Choose how simple or feature-packed \(AppBranding.name) feels.")
+                        Text("Choose how simple or feature-packed \(AppBranding.name) feels.", bundle: .localization)
                             .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
@@ -36,7 +37,7 @@ public struct ExperiencePresetCardsView: View {
                     Spacer()
 
                     if activePreset == .custom {
-                        Text("Custom (\(enabledFeatureModules.count)/\(FeatureModule.allCases.count) modules)")
+                        Text("Custom (\(enabledFeatureModules.count)/\(FeatureModule.allCases.count) modules)", bundle: .localization)
                             .font(.caption.weight(.medium))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -56,7 +57,7 @@ public struct ExperiencePresetCardsView: View {
             HStack {
                 if activePreset == .custom {
                     Label(
-                        "You have customised features enabled. Selecting a preset above will replace them.",
+                        String(localized: "You have customised features enabled. Selecting a preset above will replace them.", bundle: .localization),
                         systemImage: "slider.horizontal.3"
                     )
                     .font(.caption)
@@ -68,7 +69,7 @@ public struct ExperiencePresetCardsView: View {
                 Button {
                     isPresentingCustomiser = true
                 } label: {
-                    Label("Customise Features…", systemImage: "checklist")
+                    Label(String(localized: "Customise Features…", bundle: .localization), systemImage: "checklist")
                         .font(.system(size: 12, weight: .medium, design: .rounded))
                 }
                 .buttonStyle(.link)
@@ -179,9 +180,9 @@ public struct FeatureCustomiserSheet: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Customise Features")
+                Text("Customise Features", bundle: .localization)
                     .font(.system(size: 19, weight: .bold, design: .rounded))
-                Text("Tailor ReplayMac to your workflow. Changes apply instantly without losing saved configurations.")
+                Text("Tailor \(AppBranding.name) to your workflow. Changes apply instantly without losing saved configurations.", bundle: .localization)
                     .font(.system(size: 12.5, design: .rounded))
                     .foregroundStyle(AppTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -390,13 +391,13 @@ public struct FeatureCustomiserSheet: View {
                     .frame(width: 6, height: 6)
 
                 if activePreset == .custom {
-                    Text("Custom · \(enabledFeatureModules.count) of \(FeatureModule.allCases.count) features enabled")
+                    Text("Custom · \(enabledFeatureModules.count) of \(FeatureModule.allCases.count) features enabled", bundle: .localization)
                 } else if activePreset == .simple {
-                    Text("Simple Mode · Core clipping & themes")
+                    Text("Simple Mode · Core clipping & themes", bundle: .localization)
                 } else if activePreset == .balanced {
-                    Text("Balanced Mode · 5 features enabled")
+                    Text("Balanced Mode · 5 features enabled", bundle: .localization)
                 } else {
-                    Text("Full Mode · All \(FeatureModule.allCases.count) features enabled")
+                    Text("Full Mode · All \(FeatureModule.allCases.count) features enabled", bundle: .localization)
                 }
             }
             .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -404,7 +405,7 @@ public struct FeatureCustomiserSheet: View {
 
             Spacer()
 
-            Button("Done") {
+            Button(String(localized: "Done", bundle: .localization)) {
                 dismiss()
             }
             .buttonStyle(AccentButtonStyle())

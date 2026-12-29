@@ -13,7 +13,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ReplayCap 需要音频录制权限，以便在剪辑中录制系统音频。"
+            "value" : "ReplayCap 需要音频录制权限，以便在片段中录制系统音频。"
           }
         }
       }
@@ -64,7 +64,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ReplayCap 需要访问麦克风，以便在录制的剪辑中包含你的声音。"
+            "value" : "ReplayCap 需要访问麦克风，以便在录制的片段中包含你的声音。"
           }
         }
       }
@@ -81,7 +81,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "需要屏幕录制权限以保持循环回放缓冲区，并在你请求时保存剪辑。"
+            "value" : "需要屏幕录制权限以保持循环回放缓冲区，并在你保存时写入片段。"
           }
         }
       }

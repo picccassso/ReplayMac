@@ -1,6 +1,7 @@
 @preconcurrency import ScreenCaptureKit
 import CoreGraphics
 import Foundation
+import Localization
 
 public enum ScreenshotCaptureError: Error, LocalizedError, Sendable {
     case permissionDenied
@@ -10,9 +11,9 @@ public enum ScreenshotCaptureError: Error, LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .permissionDenied:
-            return "Screen recording permission is required to take screenshots. Enable it in System Settings > Privacy & Security > Screen Recording."
+            return String(localized: "Screen recording permission is required to take screenshots. Enable it in System Settings > Privacy & Security > Screen Recording.", bundle: .localization)
         case .noDisplaysAvailable:
-            return "No displays are available to capture."
+            return String(localized: "No displays are available to capture.", bundle: .localization)
         case .captureFailed(let message):
             return message
         }

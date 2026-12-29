@@ -1,6 +1,7 @@
 import AppKit
 import Capture
 import Foundation
+import Localization
 import UI
 import os
 
@@ -146,7 +147,7 @@ final class GameActivityMonitor: NSObject {
         let pid = app.processIdentifier
         let wasIdle = activeGames.isEmpty
         let isNew = activeGames[pid] == nil
-        let gameName = app.localizedName ?? app.bundleIdentifier ?? "a game"
+        let gameName = app.localizedName ?? app.bundleIdentifier ?? String(localized: "a game", bundle: .localization)
         activeGames[pid] = gameName
         if isNew {
             activeGameOrder.append(pid)

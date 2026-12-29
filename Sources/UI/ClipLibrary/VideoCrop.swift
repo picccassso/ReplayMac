@@ -1,6 +1,7 @@
 import Foundation
 @preconcurrency import AVFoundation
 import CoreGraphics
+import Localization
 
 /// A crop rectangle expressed in displayed-video coordinates, where every
 /// component is normalized to 0...1 and the origin is the top-left corner.
@@ -162,9 +163,9 @@ enum VideoCropError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noVideoTrack:
-            return "The clip does not contain a video track to crop."
+            return String(localized: "The clip does not contain a video track to crop.", bundle: .localization)
         case .invalidCrop:
-            return "The selected crop area is too small to export."
+            return String(localized: "The selected crop area is too small to export.", bundle: .localization)
         }
     }
 }

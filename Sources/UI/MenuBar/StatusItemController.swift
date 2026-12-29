@@ -1,6 +1,7 @@
 import Branding
 import Cocoa
 import Defaults
+import Localization
 import SwiftUI
 import KeyboardShortcuts
 
@@ -245,9 +246,9 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         toggleRecordingItem.target = self
         menu.addItem(toggleRecordingItem)
 
-        let hotkeyHintItem = NSMenuItem(title: "Set Save Hotkey…", action: #selector(openHotkeys), keyEquivalent: "")
+        let hotkeyHintItem = NSMenuItem(title: String(localized: "Set Save Hotkey…", bundle: .localization), action: #selector(openHotkeys), keyEquivalent: "")
         hotkeyHintItem.target = self
-        hotkeyHintItem.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "Set save hotkey")
+        hotkeyHintItem.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: String(localized: "Set save hotkey", bundle: .localization))
         menu.addItem(hotkeyHintItem)
 
         menu.addItem(NSMenuItem.separator())
@@ -266,35 +267,37 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         audioCameraSubmenu.addItem(toggleCameraOverlayItem)
 
         let muteAppsSubmenu = NSMenu()
-        let muteAppsItem = NSMenuItem(title: "Mute App Audio", action: nil, keyEquivalent: "")
+        let muteAppsItem = NSMenuItem(title: String(localized: "Mute App Audio", bundle: .localization), action: nil, keyEquivalent: "")
         muteAppsItem.submenu = muteAppsSubmenu
         audioCameraSubmenu.addItem(muteAppsItem)
 
         audioCameraSubmenu.addItem(NSMenuItem.separator())
 
         let audioSettingsItem = NSMenuItem(
-            title: "Audio Settings…",
+            title: String(localized: "Audio Settings…", bundle: .localization),
             action: #selector(openAudioSettings),
             keyEquivalent: ""
         )
         audioSettingsItem.target = self
-        audioSettingsItem.image = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: "Audio Settings")
+        audioSettingsItem.image = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: String(localized: "Audio Settings", bundle: .localization))
         audioCameraSubmenu.addItem(audioSettingsItem)
 
-        let audioCameraItem = NSMenuItem(title: "Audio & Camera", action: nil, keyEquivalent: "")
+        let audioCameraItem = NSMenuItem(title: String(localized: "Audio & Camera", bundle: .localization), action: nil, keyEquivalent: "")
         audioCameraItem.submenu = audioCameraSubmenu
         menu.addItem(audioCameraItem)
 
         menu.addItem(NSMenuItem.separator())
 
-        let openMainWindowItem = NSMenuItem(title: "Open \(AppBranding.name)", action: #selector(openMainWindow), keyEquivalent: "")
+        let openMainWindowTitle = String(localized: "Open \(AppBranding.name)", bundle: .localization)
+        let openMainWindowItem = NSMenuItem(title: openMainWindowTitle, action: #selector(openMainWindow), keyEquivalent: "")
         openMainWindowItem.target = self
-        openMainWindowItem.image = NSImage(systemSymbolName: "macwindow", accessibilityDescription: "Open \(AppBranding.name)")
+        openMainWindowItem.image = NSImage(systemSymbolName: "macwindow", accessibilityDescription: openMainWindowTitle)
         menu.addItem(openMainWindowItem)
 
-        let libraryItem = NSMenuItem(title: "Clip Library", action: #selector(openClipLibrary), keyEquivalent: "")
+        let clipLibraryTitle = String(localized: "Clip Library", bundle: .localization)
+        let libraryItem = NSMenuItem(title: clipLibraryTitle, action: #selector(openClipLibrary), keyEquivalent: "")
         libraryItem.target = self
-        libraryItem.image = NSImage(systemSymbolName: "film.stack", accessibilityDescription: "Clip Library")
+        libraryItem.image = NSImage(systemSymbolName: "film.stack", accessibilityDescription: clipLibraryTitle)
         menu.addItem(libraryItem)
 
         let lastClipSubmenu = NSMenu()
@@ -304,23 +307,27 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 
         lastClipSubmenu.addItem(NSMenuItem.separator())
 
-        let copyLastClipItem = NSMenuItem(title: "Copy Clip", action: #selector(copyLastClip), keyEquivalent: "")
+        let copyClipTitle = String(localized: "Copy Clip", bundle: .localization)
+        let copyLastClipItem = NSMenuItem(title: copyClipTitle, action: #selector(copyLastClip), keyEquivalent: "")
         copyLastClipItem.target = self
-        copyLastClipItem.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "Copy Clip")
+        copyLastClipItem.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: copyClipTitle)
         lastClipSubmenu.addItem(copyLastClipItem)
 
-        let openLastClipItem = NSMenuItem(title: "Open Clip", action: #selector(openLastClip), keyEquivalent: "")
+        let openClipTitle = String(localized: "Open Clip", bundle: .localization)
+        let openLastClipItem = NSMenuItem(title: openClipTitle, action: #selector(openLastClip), keyEquivalent: "")
         openLastClipItem.target = self
-        openLastClipItem.image = NSImage(systemSymbolName: "play.rectangle", accessibilityDescription: "Open Clip")
+        openLastClipItem.image = NSImage(systemSymbolName: "play.rectangle", accessibilityDescription: openClipTitle)
         lastClipSubmenu.addItem(openLastClipItem)
 
-        let revealLastClipItem = NSMenuItem(title: "Reveal in Finder", action: #selector(revealLastClip), keyEquivalent: "")
+        let revealInFinderTitle = String(localized: "Reveal in Finder", bundle: .localization)
+        let revealLastClipItem = NSMenuItem(title: revealInFinderTitle, action: #selector(revealLastClip), keyEquivalent: "")
         revealLastClipItem.target = self
-        revealLastClipItem.image = NSImage(systemSymbolName: "folder", accessibilityDescription: "Reveal in Finder")
+        revealLastClipItem.image = NSImage(systemSymbolName: "folder", accessibilityDescription: revealInFinderTitle)
         lastClipSubmenu.addItem(revealLastClipItem)
 
-        let lastClipItem = NSMenuItem(title: "Last Clip", action: nil, keyEquivalent: "")
-        lastClipItem.image = NSImage(systemSymbolName: "film", accessibilityDescription: "Last Clip")
+        let lastClipTitle = String(localized: "Last Clip", bundle: .localization)
+        let lastClipItem = NSMenuItem(title: lastClipTitle, action: nil, keyEquivalent: "")
+        lastClipItem.image = NSImage(systemSymbolName: "film", accessibilityDescription: lastClipTitle)
         lastClipItem.submenu = lastClipSubmenu
         menu.addItem(lastClipItem)
 
@@ -336,18 +343,18 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: "")
+        let settingsItem = NSMenuItem(title: String(localized: "Settings…", bundle: .localization), action: #selector(openSettings), keyEquivalent: "")
         settingsItem.target = self
         menu.addItem(settingsItem)
 
         let updateItem = NSMenuItem(title: "", action: #selector(openAvailableUpdate), keyEquivalent: "")
         updateItem.target = self
-        updateItem.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: "Update available")
+        updateItem.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: String(localized: "Update available", bundle: .localization))
         menu.addItem(updateItem)
 
         menu.addItem(NSMenuItem.separator())
 
-        let quitItem = NSMenuItem(title: "Quit \(AppBranding.name)", action: #selector(quitApp), keyEquivalent: "")
+        let quitItem = NSMenuItem(title: String(localized: "Quit \(AppBranding.name)", bundle: .localization), action: #selector(quitApp), keyEquivalent: "")
         quitItem.target = self
         menu.addItem(quitItem)
 
@@ -513,7 +520,7 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         hotkeyHintItem?.isHidden = hasSaveHotkeyConfigured
 
         if let availableUpdate = state.availableUpdate {
-            updateItem?.title = "Update Available: \(availableUpdate.version)"
+            updateItem?.title = String(localized: "Update Available: \(availableUpdate.version)", bundle: .localization)
             updateItem?.isHidden = false
         } else {
             updateItem?.isHidden = true
@@ -560,26 +567,27 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 
         muteAppsItem.title = ReplayControlLabels.mutedAppsMenuTitle(mutedCount: effectiveMutedCount)
         let symbolName = effectiveMutedCount > 0 ? "speaker.slash.circle.fill" : "speaker.wave.2.bubble.fill"
-        muteAppsItem.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Mute application audio")
+        let muteAppsAccessibility = String(localized: "Mute application audio", bundle: .localization)
+        muteAppsItem.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: muteAppsAccessibility)
             ?? NSImage(systemSymbolName: effectiveMutedCount > 0 ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                       accessibilityDescription: "Mute application audio")
+                       accessibilityDescription: muteAppsAccessibility)
 
         if !AppSettings.captureSystemAudio {
-            let infoItem = NSMenuItem(title: "System audio capture is off", action: nil, keyEquivalent: "")
+            let infoItem = NSMenuItem(title: String(localized: "System audio capture is off", bundle: .localization), action: nil, keyEquivalent: "")
             infoItem.isEnabled = false
             submenu.addItem(infoItem)
         } else if AppSettings.perAppAudioEnabled {
-            let infoItem = NSMenuItem(title: "Using Selected App Only mode", action: nil, keyEquivalent: "")
+            let infoItem = NSMenuItem(title: String(localized: "Using Selected App Only mode", bundle: .localization), action: nil, keyEquivalent: "")
             infoItem.isEnabled = false
             submenu.addItem(infoItem)
         } else {
             let runningApps = AppSettings.capturableRunningApplications()
             if runningApps.isEmpty {
-                let emptyItem = NSMenuItem(title: "No running applications", action: nil, keyEquivalent: "")
+                let emptyItem = NSMenuItem(title: String(localized: "No running applications", bundle: .localization), action: nil, keyEquivalent: "")
                 emptyItem.isEnabled = false
                 submenu.addItem(emptyItem)
             } else {
-                let headerItem = NSMenuItem(title: "Checked apps are muted in recordings", action: nil, keyEquivalent: "")
+                let headerItem = NSMenuItem(title: String(localized: "Checked apps are muted in recordings", bundle: .localization), action: nil, keyEquivalent: "")
                 headerItem.isEnabled = false
                 submenu.addItem(headerItem)
 
@@ -605,7 +613,7 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
             let nonRunningMuted = mutedIDs.filter { !AppSettings.isApplicationRunning($0) }
             if !nonRunningMuted.isEmpty {
                 submenu.addItem(NSMenuItem.separator())
-                let header = NSMenuItem(title: "Muted (Not Running)", action: nil, keyEquivalent: "")
+                let header = NSMenuItem(title: String(localized: "Muted (Not Running)", bundle: .localization), action: nil, keyEquivalent: "")
                 header.isEnabled = false
                 submenu.addItem(header)
 
@@ -625,7 +633,7 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
             if !mutedIDs.isEmpty {
                 submenu.addItem(NSMenuItem.separator())
                 let unmuteAllItem = NSMenuItem(
-                    title: "Unmute All Applications",
+                    title: String(localized: "Unmute All Applications", bundle: .localization),
                     action: #selector(unmuteAllAppsFromMenu),
                     keyEquivalent: ""
                 )
@@ -643,31 +651,50 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
         let displayDetail = state.capturedDisplayName.map { " (\($0))" } ?? ""
         var muteDetails: [String] = []
         if state.isMicrophoneMuted {
-            muteDetails.append("Mic Muted")
+            muteDetails.append(String(localized: "Mic Muted", bundle: .localization))
         }
         if state.isSystemAudioMuted {
-            muteDetails.append("System Audio Muted")
+            muteDetails.append(String(localized: "System Audio Muted", bundle: .localization))
         } else if AppSettings.captureSystemAudio && !AppSettings.perAppAudioEnabled && !AppSettings.mutedAudioAppBundleIDs.isEmpty {
             let count = AppSettings.mutedAudioAppBundleIDs.count
-            muteDetails.append(count == 1 ? "1 App Muted" : "\(count) Apps Muted")
+            muteDetails.append(
+                count == 1
+                    ? String(localized: "1 App Muted", bundle: .localization)
+                    : String(localized: "\(count) Apps Muted", bundle: .localization)
+            )
         }
         let muteSuffix = muteDetails.isEmpty ? "" : " · \(muteDetails.joined(separator: ", "))"
 
         let tooltip: String
         if state.isSessionRecording {
-            tooltip = "\(AppBranding.name) — Session\(displayDetail) \(state.formattedSessionDuration) (stop to save)\(muteSuffix)"
+            tooltip = String(
+                localized: "\(AppBranding.name) — Session\(displayDetail) \(state.formattedSessionDuration) (stop to save)\(muteSuffix)",
+                bundle: .localization
+            )
         } else if state.isRecording {
             if AppSettings.longBufferEnabled {
                 let longReplayCap = TimeInterval(AppSettings.longBufferDurationSeconds)
                 let available = min(state.extendedBufferElapsedSeconds, longReplayCap)
-                tooltip = "\(AppBranding.name) — Recording\(displayDetail) \(state.formattedRecordingDuration) · Extended replay \(MenuBarState.formattedDuration(available))/\(MenuBarState.formattedDuration(longReplayCap))\(muteSuffix)"
+                let availableDuration = MenuBarState.formattedDuration(available)
+                let capDuration = MenuBarState.formattedDuration(longReplayCap)
+                tooltip = String(
+                    localized: "\(AppBranding.name) — Recording\(displayDetail) \(state.formattedRecordingDuration) · Extended replay \(availableDuration)/\(capDuration)\(muteSuffix)",
+                    bundle: .localization
+                )
             } else {
                 let cap = TimeInterval(AppSettings.bufferDurationSeconds)
                 let buffered = MenuBarState.formattedDuration(min(state.bufferedSeconds, cap))
-                tooltip = "\(AppBranding.name) — Recording\(displayDetail) \(state.formattedRecordingDuration) · Quick replay \(buffered)/\(MenuBarState.formattedDuration(cap))\(muteSuffix)"
+                let capDuration = MenuBarState.formattedDuration(cap)
+                tooltip = String(
+                    localized: "\(AppBranding.name) — Recording\(displayDetail) \(state.formattedRecordingDuration) · Quick replay \(buffered)/\(capDuration)\(muteSuffix)",
+                    bundle: .localization
+                )
             }
         } else {
-            tooltip = "\(AppBranding.name) — Not recording\(muteSuffix)"
+            tooltip = String(
+                localized: "\(AppBranding.name) — Not recording\(muteSuffix)",
+                bundle: .localization
+            )
         }
 
         if button.toolTip != tooltip {
@@ -837,22 +864,22 @@ private struct StatusBadgeView: View {
                 ProgressView()
                     .controlSize(.small)
                     .frame(width: 12, height: 12)
-                Text("Saving…")
+                Text("Saving…", bundle: .localization)
                     .foregroundStyle(AppTheme.accent)
             case .saved:
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(AppTheme.success)
-                Text("Saved")
+                Text("Saved", bundle: .localization)
                     .foregroundStyle(AppTheme.success)
             case .bufferNotRunning:
                 Image(systemName: "exclamationmark.circle.fill")
                     .foregroundStyle(AppTheme.danger)
-                Text("Buffer Not Running")
+                Text("Buffer Not Running", bundle: .localization)
                     .foregroundStyle(AppTheme.danger)
             case .failed:
                 Image(systemName: "exclamationmark.circle.fill")
                     .foregroundStyle(AppTheme.danger)
-                Text("Failed")
+                Text("Failed", bundle: .localization)
                     .foregroundStyle(AppTheme.danger)
             case .idle:
                 if isStaticIconActive {
@@ -864,7 +891,7 @@ private struct StatusBadgeView: View {
                             .fill(AppTheme.danger)
                             .frame(width: 8, height: 8)
                             .frame(width: 12, height: 12)
-                        Text("S \(state.formattedSessionDuration)")
+                        Text("S \(state.formattedSessionDuration)", bundle: .localization)
                             .foregroundStyle(AppTheme.textPrimary)
                     } else if state.isRecording {
                         Circle()

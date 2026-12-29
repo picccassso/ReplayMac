@@ -2,6 +2,7 @@ import AppKit
 import Defaults
 import Feedback
 import Hotkeys
+import Localization
 import UI
 
 @MainActor
@@ -135,8 +136,8 @@ extension AppDelegate {
     func editLastClipFromUI() {
         guard let url = statusItemController.resolveLastClipURL() else {
             NotificationManager.shared.showOperationalNotification(
-                title: "No Saved Clip Found",
-                body: "Save a clip first, then press Edit last clip to trim it."
+                title: String(localized: "No Saved Clip Found", bundle: .localization),
+                body: String(localized: "Save a clip first, then press Edit last clip to trim it.", bundle: .localization)
             )
             return
         }
@@ -162,14 +163,14 @@ extension AppDelegate {
             }
             if AppSettings.showNotificationOnSave {
                 NotificationManager.shared.showOperationalNotification(
-                    title: "Clip Copied to Clipboard",
-                    body: "\(copiedURL.lastPathComponent) is ready to paste."
+                    title: String(localized: "Clip Copied to Clipboard", bundle: .localization),
+                    body: String(localized: "\(copiedURL.lastPathComponent) is ready to paste.", bundle: .localization)
                 )
             }
         } else {
             NotificationManager.shared.showOperationalNotification(
-                title: "No Saved Clip Found",
-                body: "Save a clip first before copying to the clipboard."
+                title: String(localized: "No Saved Clip Found", bundle: .localization),
+                body: String(localized: "Save a clip first before copying to the clipboard.", bundle: .localization)
             )
         }
     }

@@ -4,6 +4,7 @@ import CoreImage.CIFilterBuiltins
 import Branding
 import Defaults
 import CompanionServer
+import Localization
 import os
 
 private let companionLogger = Logger(subsystem: "com.replaycap", category: "CompanionServer")
@@ -38,50 +39,50 @@ public struct CompanionSettingsView: View {
             pairedDevicesSection
         }
         .formStyle(.grouped)
-        .alert("Revoke All Paired Devices?", isPresented: $showRevokeAllAlert) {
-            Button("Revoke All", role: .destructive) {
+        .alert(String(localized: "Revoke All Paired Devices?", bundle: .localization), isPresented: $showRevokeAllAlert) {
+            Button(String(localized: "Revoke All", bundle: .localization), role: .destructive) {
                 pairingManager.revokeAllDevices()
             }
-            Button("Cancel", role: .cancel) {}
+            Button(String(localized: "Cancel", bundle: .localization), role: .cancel) {}
         } message: {
-            Text("All paired phones and tablets will be disconnected and will need to request authorization again to reconnect.")
+            Text("All paired phones and tablets will be disconnected and will need to request authorization again to reconnect.", bundle: .localization)
         }
         .alert(
-            "Revoke '\(deviceToRevoke?.name ?? "Device")'?",
+            String(localized: "Revoke '\(deviceToRevoke?.name ?? String(localized: "Device", bundle: .localization))'?", bundle: .localization),
             isPresented: Binding(
                 get: { deviceToRevoke != nil },
                 set: { if !$0 { deviceToRevoke = nil } }
             ),
             presenting: deviceToRevoke
         ) { device in
-            Button("Revoke", role: .destructive) {
+            Button(String(localized: "Revoke", bundle: .localization), role: .destructive) {
                 pairingManager.revokeDevice(id: device.id)
             }
-            Button("Cancel", role: .cancel) {}
+            Button(String(localized: "Cancel", bundle: .localization), role: .cancel) {}
         } message: { _ in
-            Text("This device will be disconnected and will need to request authorization again to reconnect to your Mac.")
+            Text("This device will be disconnected and will need to request authorization again to reconnect to your Mac.", bundle: .localization)
         }
         .alert(
-            "Rename '\(deviceToRename?.name ?? "Device")'",
+            String(localized: "Rename '\(deviceToRename?.name ?? String(localized: "Device", bundle: .localization))'", bundle: .localization),
             isPresented: Binding(
                 get: { deviceToRename != nil },
                 set: { if !$0 { deviceToRename = nil } }
             ),
             presenting: deviceToRename
         ) { device in
-            TextField("Device Name", text: $renameDraft)
-            Button("Save") {
+            TextField(String(localized: "Device Name", bundle: .localization), text: $renameDraft)
+            Button(String(localized: "Save", bundle: .localization)) {
                 let trimmed = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmed.isEmpty {
                     pairingManager.renameDevice(id: device.id, newName: trimmed)
                 }
                 deviceToRename = nil
             }
-            Button("Cancel", role: .cancel) {
+            Button(String(localized: "Cancel", bundle: .localization), role: .cancel) {
                 deviceToRename = nil
             }
         } message: { _ in
-            Text("Enter a new display name for this device.")
+            Text("Enter a new display name for this device.", bundle: .localization)
         }
         .onAppear {
             portDraft = String(companionServerPort)
@@ -117,7 +118,9 @@ public struct CompanionSettingsView: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
-                        Text(server.isRunning ? "Companion Server Active" : "Companion Server Stopped")
+                        Text(server.isRunning
+                            ? String(localized: "Companion Server Active", bundle: .localization)
+                            : String(localized: "Companion Server Stopped", bundle: .localization))
                             .font(.system(size: 15, weight: .semibold, design: .rounded))
 
                         if server.isRunning {
@@ -125,7 +128,9 @@ public struct CompanionSettingsView: View {
                                 Circle()
                                     .fill(AppTheme.success)
                                     .frame(width: 6, height: 6)
-                                Text(server.connectedClientsCount == 1 ? "1 connected" : "\(server.connectedClientsCount) connected")
+                                Text(server.connectedClientsCount == 1
+                                    ? String(localized: "1 connected", bundle: .localization)
+                                    : String(localized: "\(server.connectedClientsCount) connected", bundle: .localization))
                                     .font(.system(size: 11, weight: .medium, design: .rounded))
                                     .foregroundStyle(AppTheme.success)
                             }
@@ -142,8 +147,8 @@ public struct CompanionSettingsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text(server.isRunning
-                            ? "Listening for connections on port \(String(companionServerPort))"
-                            : "Turn on to control \(AppBranding.name) from the ReplayCap Companion app on your phone or tablet")
+                            ? String(localized: "Listening for connections on port \(String(companionServerPort))", bundle: .localization)
+                            : String(localized: "Turn on to control \(AppBranding.name) from the ReplayCap Companion app on your phone or tablet", bundle: .localization))
                             .font(.system(size: 12, design: .rounded))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
@@ -157,7 +162,7 @@ public struct CompanionSettingsView: View {
             }
             .padding(.vertical, 4)
         } header: {
-            Text("Server Status")
+            Text("Server Status", bundle: .localization)
         }
     }
 
@@ -165,7 +170,7 @@ public struct CompanionSettingsView: View {
 
     private var networkSection: some View {
         Section {
-            LabeledContent("Server Name") {
+            LabeledContent(String(localized: "Server Name", bundle: .localization)) {
                 HStack(spacing: 8) {
                     if isEditingServerName {
                         TextField("", text: $serverNameDraft, prompt: Text(defaultServerName))
@@ -180,13 +185,13 @@ public struct CompanionSettingsView: View {
                                 cancelServerNameDraft()
                             }
 
-                        Button("Save") {
+                        Button(String(localized: "Save", bundle: .localization)) {
                             commitServerNameDraft()
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
 
-                        Button("Cancel") {
+                        Button(String(localized: "Cancel", bundle: .localization)) {
                             cancelServerNameDraft()
                         }
                         .buttonStyle(.bordered)
@@ -197,15 +202,15 @@ public struct CompanionSettingsView: View {
                             .foregroundStyle(AppTheme.textPrimary)
 
                         if !customServerName.isEmpty {
-                            Button("Reset") {
+                            Button(String(localized: "Reset", bundle: .localization)) {
                                 resetServerName()
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
-                            .help("Reset to Mac's default network name")
+                            .help(String(localized: "Reset to Mac's default network name", bundle: .localization))
                         }
 
-                        Button("Edit") {
+                        Button(String(localized: "Edit", bundle: .localization)) {
                             startEditingServerName()
                         }
                         .buttonStyle(.bordered)
@@ -215,28 +220,30 @@ public struct CompanionSettingsView: View {
             }
 
             if server.localIPAddresses.isEmpty {
-                LabeledContent("Local IP Address") {
+                LabeledContent(String(localized: "Local IP Address", bundle: .localization)) {
                     HStack(spacing: 8) {
                         Text(hideSensitiveInfo ? "•••.•••.•••.•••" : "127.0.0.1")
                             .font(.system(.body, design: .monospaced))
                             .foregroundStyle(hideSensitiveInfo ? AppTheme.textSecondary : AppTheme.textPrimary)
-                        CopyButton(text: "127.0.0.1", tooltip: "Copy IP address")
+                        CopyButton(text: "127.0.0.1", tooltip: String(localized: "Copy IP address", bundle: .localization))
                     }
                 }
             } else {
                 ForEach(Array(server.localIPAddresses.enumerated()), id: \.element) { index, ip in
-                    LabeledContent(index == 0 ? "Local IP Address" : "Additional IP") {
+                    LabeledContent(index == 0
+                        ? String(localized: "Local IP Address", bundle: .localization)
+                        : String(localized: "Additional IP", bundle: .localization)) {
                         HStack(spacing: 8) {
                             Text(hideSensitiveInfo ? "•••.•••.•••.•••" : ip)
                                 .font(.system(.body, design: .monospaced))
                                 .foregroundStyle(hideSensitiveInfo ? AppTheme.textSecondary : AppTheme.textPrimary)
-                            CopyButton(text: ip, tooltip: "Copy IP address")
+                            CopyButton(text: ip, tooltip: String(localized: "Copy IP address", bundle: .localization))
                         }
                     }
                 }
             }
 
-            LabeledContent("Port") {
+            LabeledContent(String(localized: "Port", bundle: .localization)) {
                 HStack(spacing: 8) {
                     TextField("", text: $portDraft, prompt: Text(String(CompanionServer.defaultPort)))
                         .labelsHidden()
@@ -278,7 +285,7 @@ public struct CompanionSettingsView: View {
                     }
 
                     if companionServerPort != Int(CompanionServer.defaultPort) {
-                        Button("Reset (\(CompanionServer.defaultPort))") {
+                        Button(String(localized: "Reset (\(Int(CompanionServer.defaultPort)))", bundle: .localization)) {
                             companionServerPort = Int(CompanionServer.defaultPort)
                             portDraft = String(CompanionServer.defaultPort)
                             isPortInvalid = false
@@ -287,25 +294,25 @@ public struct CompanionSettingsView: View {
                         .font(.caption)
                     }
 
-                    CopyButton(text: String(companionServerPort), tooltip: "Copy port")
+                    CopyButton(text: String(companionServerPort), tooltip: String(localized: "Copy port", bundle: .localization))
                 }
             }
 
-            LabeledContent("Bonjour Service") {
+            LabeledContent(String(localized: "Bonjour Service", bundle: .localization)) {
                 HStack(spacing: 8) {
                     Text(CompanionServer.bonjourServiceType)
                         .font(.system(.body, design: .monospaced))
                         .foregroundStyle(AppTheme.textSecondary)
-                    CopyButton(text: CompanionServer.bonjourServiceType, tooltip: "Copy Bonjour service name")
+                    CopyButton(text: CompanionServer.bonjourServiceType, tooltip: String(localized: "Copy Bonjour service name", bundle: .localization))
                 }
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Label("Android over USB", systemImage: "cable.connector")
+                Label(String(localized: "Android over USB", bundle: .localization), systemImage: "cable.connector")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(AppTheme.textPrimary)
 
-                Text("To connect an Android device by USB cable without Wi-Fi, run this command in Terminal (requires Android platform tools):")
+                Text("To connect an Android device by USB cable without Wi-Fi, run this command in Terminal (requires Android platform tools):", bundle: .localization)
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
 
@@ -324,19 +331,19 @@ public struct CompanionSettingsView: View {
                         .background(Color(nsColor: .controlBackgroundColor).opacity(0.8), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.secondary.opacity(0.2), lineWidth: 0.5))
 
-                    CopyButton(text: adbCmd, label: "Copy Command", tooltip: "Copy adb reverse command")
+                    CopyButton(text: adbCmd, label: String(localized: "Copy Command", bundle: .localization), tooltip: String(localized: "Copy adb reverse command", bundle: .localization))
                 }
 
                 let mediaPortNote = server.isRunning && server.mediaPort > 0
                     ? Int(server.mediaPort)
                     : min(companionServerPort + 1, 65535)
-                Text("Forwards control (port \(companionServerPort)) and clip video playback (port \(mediaPortNote)). Then tap USB Cable in the ReplayCap Companion app. iPhone and iPad connect over Wi-Fi.")
+                Text("Forwards control (port \(companionServerPort)) and clip video playback (port \(mediaPortNote)). Then tap USB Cable in the ReplayCap Companion app. iPhone and iPad connect over Wi-Fi.", bundle: .localization)
                     .font(.caption2)
                     .foregroundStyle(AppTheme.textSecondary)
             }
         } header: {
             HStack {
-                Text("Connection & Network")
+                Text("Connection & Network", bundle: .localization)
                 Spacer()
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -345,16 +352,20 @@ public struct CompanionSettingsView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: hideSensitiveInfo ? "eye.slash.fill" : "eye")
-                        Text(hideSensitiveInfo ? "Hidden" : "Hide IP")
+                        Text(hideSensitiveInfo
+                            ? String(localized: "Hidden", bundle: .localization)
+                            : String(localized: "Hide IP", bundle: .localization))
                     }
                     .font(.caption)
                     .foregroundStyle(hideSensitiveInfo ? AppTheme.accent : AppTheme.textSecondary)
                 }
                 .buttonStyle(.plain)
-                .help(hideSensitiveInfo ? "Reveal IP addresses" : "Hide IP addresses from view")
+                .help(hideSensitiveInfo
+                    ? String(localized: "Reveal IP addresses", bundle: .localization)
+                    : String(localized: "Hide IP addresses from view", bundle: .localization))
             }
         } footer: {
-            Text("Phones and tablets running the ReplayCap Companion app connect over your local network. New devices must be approved on this Mac, and the code on the prompt must match the one on the device.")
+            Text("Phones and tablets running the ReplayCap Companion app connect over your local network. New devices must be approved on this Mac, and the code on the prompt must match the one on the device.", bundle: .localization)
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
         }
@@ -365,7 +376,7 @@ public struct CompanionSettingsView: View {
     private var qrPairingSection: some View {
         Section {
             Toggle(isOn: $showQRCode.animation(.easeInOut(duration: 0.2))) {
-                Label("Pair with QR Code", systemImage: "qrcode")
+                Label(String(localized: "Pair with QR Code", bundle: .localization), systemImage: "qrcode")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
             }
 
@@ -398,7 +409,7 @@ public struct CompanionSettingsView: View {
                             VStack(spacing: 6) {
                                 Image(systemName: "eye.slash.fill")
                                     .font(.system(size: 20))
-                                Text("Hidden while IP is hidden")
+                                Text("Hidden while IP is hidden", bundle: .localization)
                                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                             }
                             .padding(.horizontal, 12)
@@ -407,7 +418,7 @@ public struct CompanionSettingsView: View {
                         }
                     }
 
-                    Text("Scan in the ReplayCap Companion app to connect using your Mac’s local address and port.")
+                    Text("Scan in the ReplayCap Companion app to connect using your Mac’s local address and port.", bundle: .localization)
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
                         .multilineTextAlignment(.center)
@@ -417,7 +428,7 @@ public struct CompanionSettingsView: View {
                 .padding(.vertical, 6)
             }
         } header: {
-            Text("Quick Pairing")
+            Text("Quick Pairing", bundle: .localization)
         }
     }
 
@@ -442,9 +453,9 @@ public struct CompanionSettingsView: View {
                     Image(systemName: "iphone.slash")
                         .font(.system(size: 28))
                         .foregroundStyle(.secondary.opacity(0.7))
-                    Text("No Paired Devices")
+                    Text("No Paired Devices", bundle: .localization)
                         .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    Text("Open the ReplayCap Companion app on your phone or tablet on the same network. This Mac will ask you to approve each new device.")
+                    Text("Open the ReplayCap Companion app on your phone or tablet on the same network. This Mac will ask you to approve each new device.", bundle: .localization)
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
                         .multilineTextAlignment(.center)
@@ -476,7 +487,7 @@ public struct CompanionSettingsView: View {
                                         Circle()
                                             .fill(AppTheme.success)
                                             .frame(width: 5, height: 5)
-                                        Text("Active")
+                                        Text("Active", bundle: .localization)
                                             .font(.system(size: 10, weight: .medium, design: .rounded))
                                             .foregroundStyle(AppTheme.success)
                                     }
@@ -486,7 +497,7 @@ public struct CompanionSettingsView: View {
                                 }
                             }
 
-                            Text("Paired \(device.pairedAt.formatted(date: .abbreviated, time: .shortened))")
+                            Text("Paired \(device.pairedAt.formatted(date: .abbreviated, time: .shortened))", bundle: .localization)
                                 .font(.caption)
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
@@ -494,14 +505,14 @@ public struct CompanionSettingsView: View {
                         Spacer(minLength: 8)
 
                         HStack(spacing: 6) {
-                            Button("Rename") {
+                            Button(String(localized: "Rename", bundle: .localization)) {
                                 deviceToRename = device
                                 renameDraft = device.name
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
 
-                            Button("Revoke") {
+                            Button(String(localized: "Revoke", bundle: .localization)) {
                                 deviceToRevoke = device
                             }
                             .buttonStyle(.bordered)
@@ -517,7 +528,7 @@ public struct CompanionSettingsView: View {
                     Button(role: .destructive) {
                         showRevokeAllAlert = true
                     } label: {
-                        Label("Revoke All Devices…", systemImage: "trash")
+                        Label(String(localized: "Revoke All Devices…", bundle: .localization), systemImage: "trash")
                             .font(.caption)
                     }
                     .buttonStyle(.plain)
@@ -527,7 +538,7 @@ public struct CompanionSettingsView: View {
             }
         } header: {
             HStack {
-                Text("Paired Devices")
+                Text("Paired Devices", bundle: .localization)
                 Spacer()
                 if !pairingManager.pairedDevices.isEmpty {
                     Text("\(pairingManager.pairedDevices.count)")
@@ -679,7 +690,7 @@ private struct ServerStatusDot: View {
 private struct CopyButton: View {
     let text: String
     var label: String? = nil
-    var tooltip: String = "Copy"
+    var tooltip: String = String(localized: "Copy", bundle: .localization)
 
     @State private var justCopied = false
 
@@ -696,7 +707,7 @@ private struct CopyButton: View {
             if let label {
                 HStack(spacing: 4) {
                     Image(systemName: justCopied ? "checkmark" : "doc.on.doc")
-                    Text(justCopied ? "Copied" : label)
+                    Text(justCopied ? String(localized: "Copied", bundle: .localization) : label)
                 }
                 .font(.caption)
             } else {
@@ -706,7 +717,7 @@ private struct CopyButton: View {
             }
         }
         .buttonStyle(.borderless)
-        .help(justCopied ? "Copied!" : tooltip)
-        .accessibilityLabel(justCopied ? "Copied" : tooltip)
+        .help(justCopied ? String(localized: "Copied!", bundle: .localization) : tooltip)
+        .accessibilityLabel(justCopied ? String(localized: "Copied", bundle: .localization) : tooltip)
     }
 }

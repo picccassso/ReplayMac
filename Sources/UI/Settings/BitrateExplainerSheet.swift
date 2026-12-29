@@ -1,6 +1,7 @@
 import SwiftUI
 import Charts
 import CoreGraphics
+import Localization
 
 /// Output settings the explainer works from, taken when it opens.
 struct BitrateExplainerContext {
@@ -48,11 +49,11 @@ struct BitrateExplainerSheet: View {
                 Image(systemName: "gauge.with.needle")
                     .font(.system(size: 22))
                     .foregroundStyle(AppTheme.accent)
-                Text("What bitrate does")
+                Text("What bitrate does", bundle: .localization)
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
             }
 
-            Text("Bitrate sets how much data each second of video gets. Too low and fast motion turns blocky; too high and files grow with little visible gain.")
+            Text("Bitrate sets how much data each second of video gets. Too low and fast motion turns blocky; too high and files grow with little visible gain.", bundle: .localization)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .top, spacing: Self.columnSpacing) {
@@ -63,32 +64,33 @@ struct BitrateExplainerSheet: View {
             slider
 
             HStack(spacing: 10) {
+                let bpp = String(format: "%.2f", BitrateGuide.bitsPerPixel(
+                    mbps: mbps,
+                    width: context.width,
+                    height: context.height,
+                    frameRate: context.frameRate
+                ))
                 statTile(
-                    title: "Each pixel gets",
-                    value: String(format: "%.2f bits", BitrateGuide.bitsPerPixel(
-                        mbps: mbps,
-                        width: context.width,
-                        height: context.height,
-                        frameRate: context.frameRate
-                    )),
-                    detail: "\(context.width) × \(context.height) at \(context.frameRate) fps"
+                    title: String(localized: "Each pixel gets", bundle: .localization),
+                    value: String(localized: "\(bpp) bits", bundle: .localization),
+                    detail: String(localized: "\(context.width) × \(context.height) at \(context.frameRate) fps", bundle: .localization)
                 )
                 statTile(
-                    title: "One minute of video",
+                    title: String(localized: "One minute of video", bundle: .localization),
                     value: ReplayMemoryEstimate.formatBytes(BitrateGuide.bytesPerMinute(mbps)),
-                    detail: "on disk"
+                    detail: String(localized: "on disk", bundle: .localization)
                 )
                 statTile(
-                    title: "Your replay buffer",
+                    title: String(localized: "Your replay buffer", bundle: .localization),
                     value: ReplayMemoryEstimate.current(bitrateMbps: mbps).formattedRequired,
-                    detail: "kept in memory"
+                    detail: String(localized: "kept in memory", bundle: .localization)
                 )
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Label("Fast shooters and racing games benefit from the top of the green band; desktop and strategy footage looks fine near the bottom.", systemImage: "gamecontroller")
-                Label("Go above the band if you edit clips or watch on a large, sharp display — YouTube and social sites recompress uploads anyway.", systemImage: "display")
-                Label("Higher bitrate won't slow your games; it runs on the media engine and only costs memory and disk space.", systemImage: "cpu")
+                Label(String(localized: "Fast shooters and racing games benefit from the top of the green band; desktop and strategy footage looks fine near the bottom.", bundle: .localization), systemImage: "gamecontroller")
+                Label(String(localized: "Go above the band if you edit clips or watch on a large, sharp display — YouTube and social sites recompress uploads anyway.", bundle: .localization), systemImage: "display")
+                Label(String(localized: "Higher bitrate won't slow your games; it runs on the media engine and only costs memory and disk space.", bundle: .localization), systemImage: "cpu")
             }
             .foregroundStyle(AppTheme.textSecondary)
             .font(.system(size: 12, design: .rounded))
@@ -97,15 +99,15 @@ struct BitrateExplainerSheet: View {
             HStack {
                 Spacer()
                 if Int(mbps) == Int(initialMbps) {
-                    Button("Done") { dismiss() }
+                    Button(String(localized: "Done", bundle: .localization)) { dismiss() }
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(AccentButtonStyle())
                 } else {
                     // A plain push button: the main window's accent tint carries
                     // into sheets and would colour a glass button like the default.
-                    Button("Cancel") { dismiss() }
+                    Button(String(localized: "Cancel", bundle: .localization)) { dismiss() }
                         .keyboardShortcut(.cancelAction)
-                    Button("Use \(Int(mbps)) Mbps") {
+                    Button(String(localized: "Use \(Int(mbps)) Mbps", bundle: .localization)) {
                         apply(mbps)
                         dismiss()
                     }
@@ -126,7 +128,7 @@ struct BitrateExplainerSheet: View {
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Simulated busy frame")
+            Text("Simulated busy frame", bundle: .localization)
                 .font(.system(size: 11, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
             Group {
@@ -143,7 +145,7 @@ struct BitrateExplainerSheet: View {
                 height: Self.columnWidth * BitrateSampleScene.size.height / BitrateSampleScene.size.width
             )
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadiusSmall, style: .continuous))
-            .accessibilityLabel("Simulated game frame at \(Int(mbps)) Mbps")
+            .accessibilityLabel(String(localized: "Simulated game frame at \(Int(mbps)) Mbps", bundle: .localization))
             BitrateZoneLabel(guide: guide, bitrateMbps: mbps)
         }
         .frame(width: Self.columnWidth, alignment: .leading)
@@ -151,7 +153,7 @@ struct BitrateExplainerSheet: View {
 
     private var chart: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Picture quality by bitrate (Mbps)")
+            Text("Picture quality by bitrate (Mbps)", bundle: .localization)
                 .font(.system(size: 11, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
             Chart {
@@ -190,7 +192,7 @@ struct BitrateExplainerSheet: View {
             }
             .frame(height: 170)
             .accessibilityHidden(true)
-            Text("Past the green band, the curve flattens — files grow, but picture quality barely changes.")
+            Text("Past the green band, the curve flattens — files grow, but picture quality barely changes.", bundle: .localization)
                 .font(.system(size: 11, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -201,7 +203,7 @@ struct BitrateExplainerSheet: View {
     private var slider: some View {
         HStack(spacing: 12) {
             Slider(value: $mbps, in: BitrateGuide.sliderRange, step: 1) {
-                Text("Bitrate")
+                Text("Bitrate", bundle: .localization)
             }
             .labelsHidden()
             .tint(AppTheme.accent)

@@ -2,6 +2,7 @@ import Branding
 import Cocoa
 import Defaults
 import Feedback
+import Localization
 import UI
 
 @MainActor
@@ -77,8 +78,8 @@ extension AppDelegate {
         startCapturePipeline(userInitiated: false)
         broadcastCompanionSnapshot()
         NotificationManager.shared.showOperationalNotification(
-            title: "Recording Started",
-            body: "\(AppBranding.name) is recording because \(gameName) is running."
+            title: String(localized: "Recording Started", bundle: .localization),
+            body: String(localized: "\(AppBranding.name) is recording because \(gameName) is running.", bundle: .localization)
         )
     }
 
@@ -89,8 +90,8 @@ extension AppDelegate {
         broadcastCompanionSnapshot()
         Task { await stopCapturePipelineAsync() }
         NotificationManager.shared.showOperationalNotification(
-            title: "Recording Stopped",
-            body: "\(AppBranding.name) stopped recording because the game closed."
+            title: String(localized: "Recording Stopped", bundle: .localization),
+            body: String(localized: "\(AppBranding.name) stopped recording because the game closed.", bundle: .localization)
         )
     }
 }

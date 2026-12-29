@@ -1,5 +1,6 @@
 import AppKit
 @preconcurrency import AVFoundation
+import Localization
 import Save
 import UniformTypeIdentifiers
 
@@ -46,7 +47,7 @@ struct ClipExportRequest {
         guard let outputURL = await ExportDestinationPicker.chooseDestination(
             suggestedURL: suggestedURL,
             contentType: .mpeg4Movie,
-            title: "Export Trimmed Clip"
+            title: String(localized: "Export Trimmed Clip", bundle: .localization)
         ) else {
             return nil
         }
@@ -118,7 +119,9 @@ struct ClipExportRequest {
     func exportGIF() async throws -> URL? {
         let suggestedURL = GIFExporter.uniqueOutputURL(basedOn: url)
         guard let outputURL = await ExportDestinationPicker.chooseDestination(
-            suggestedURL: suggestedURL, contentType: .gif, title: "Export GIF"
+            suggestedURL: suggestedURL,
+            contentType: .gif,
+            title: String(localized: "Export GIF", bundle: .localization)
         ) else { return nil }
         return try await ClipExportCoordinator.write(source: url, destination: outputURL) { stagedURL in
             try await GIFExporter.export(sourceURL: url, startSeconds: trimStart,

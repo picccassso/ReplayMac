@@ -4,6 +4,7 @@ import AppKit
 // live, so Swift 6.1 (GitHub's macos-latest runners) checks it the same way.
 @preconcurrency import AVFoundation
 import AVKit
+import Localization
 
 struct ClipPreviewView: View {
     let url: URL
@@ -22,7 +23,7 @@ struct ClipPreviewView: View {
             } else {
                 ZStack {
                     AppTheme.backgroundSecondary
-                    ProgressView("Loading preview…")
+                    ProgressView(String(localized: "Loading preview…", bundle: .localization))
                 }
                 .frame(minWidth: 640, minHeight: 360)
                 .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadiusMedium, style: .continuous))
@@ -72,15 +73,15 @@ struct ClipPreviewView: View {
 private struct AudioTrackPickerView: View {
     let choices: [AudioTrackChoice]
     @Binding var selection: CMPersistentTrackID
-    var help = "Choose which audio track you hear. Playback only — the file keeps all tracks."
+    var help = String(localized: "Choose which audio track you hear. Playback only — the file keeps all tracks.", bundle: .localization)
 
     var body: some View {
         HStack(spacing: 8) {
-            Label("Audio", systemImage: "speaker.wave.2")
+            Label(String(localized: "Audio", bundle: .localization), systemImage: "speaker.wave.2")
                 .font(.system(size: 12, weight: .medium, design: .rounded))
                 .foregroundStyle(AppTheme.textSecondary)
-            Picker("Audio track", selection: $selection) {
-                Text("All Tracks").tag(AudioTrackChoice.allTracksID)
+            Picker(String(localized: "Audio track", bundle: .localization), selection: $selection) {
+                Text("All Tracks", bundle: .localization).tag(AudioTrackChoice.allTracksID)
                 ForEach(choices) { choice in
                     Text(choice.label).tag(choice.id)
                 }

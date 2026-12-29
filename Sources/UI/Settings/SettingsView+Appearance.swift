@@ -1,5 +1,6 @@
 import AppKit
 import Defaults
+import Localization
 import SwiftUI
 
 extension SettingsView {
@@ -9,7 +10,7 @@ extension SettingsView {
                 ThemeLivePreviewCard()
                     .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
             } header: {
-                Text("Live Preview")
+                Text("Live Preview", bundle: .localization)
             }
 
             Section {
@@ -28,29 +29,29 @@ extension SettingsView {
                 }
                 .padding(.vertical, 4)
             } header: {
-                Text("Atmosphere")
+                Text("Atmosphere", bundle: .localization)
             } footer: {
-                Text("Atmospheres tune window canvases and card surfaces. Pitch Black and Carbon Studio are designed for dark-room gaming on a second display.")
+                Text("Atmospheres tune window canvases and card surfaces. Pitch Black and Carbon Studio are designed for dark-room gaming on a second display.", bundle: .localization)
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
             }
 
             Section {
-                Picker("Appearance", selection: $themeColorScheme) {
+                Picker(String(localized: "Appearance", bundle: .localization), selection: $themeColorScheme) {
                     ForEach(ThemeColorScheme.allCases) { mode in
                         Label(mode.title, systemImage: mode.icon).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
 
-                Picker("Surface style", selection: $themeSurfaceStyle) {
+                Picker(String(localized: "Surface style", bundle: .localization), selection: $themeSurfaceStyle) {
                     ForEach(ThemeSurfaceStyle.allCases) { style in
                         Text(style.title).tag(style)
                     }
                 }
                 .pickerStyle(.segmented)
             } header: {
-                Text("Mode & Surfaces")
+                Text("Mode & Surfaces", bundle: .localization)
             } footer: {
                 Text(themeSurfaceStyle.subtitle)
                     .font(.caption)
@@ -58,7 +59,7 @@ extension SettingsView {
             }
 
             Section {
-                Picker("Accent source", selection: $themeAccentMode) {
+                Picker(String(localized: "Accent source", bundle: .localization), selection: $themeAccentMode) {
                     ForEach(ThemeAccentMode.allCases) { mode in
                         Text(mode.title).tag(mode)
                     }
@@ -66,7 +67,7 @@ extension SettingsView {
                 .pickerStyle(.segmented)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Studio presets")
+                    Text("Studio presets", bundle: .localization)
                         .font(.system(size: 12, weight: .medium, design: .rounded))
                         .foregroundStyle(AppTheme.textSecondary)
 
@@ -87,13 +88,13 @@ extension SettingsView {
                 .padding(.vertical, 2)
 
                 if themeAccentMode != .system {
-                    Toggle("Dual-tone gradient", isOn: $themeUseDualToneAccent)
-                        .help("Blends the primary and secondary accent across prominent action tiles, buttons, and empty-state emblems.")
+                    Toggle(String(localized: "Dual-tone gradient", bundle: .localization), isOn: $themeUseDualToneAccent)
+                        .help(String(localized: "Blends the primary and secondary accent across prominent action tiles, buttons, and empty-state emblems.", bundle: .localization))
                 }
 
                 if themeAccentMode == .custom {
                     HStack(spacing: 12) {
-                        ColorPicker("Primary accent", selection: primaryAccentColorBinding, supportsOpacity: false)
+                        ColorPicker(String(localized: "Primary accent", bundle: .localization), selection: primaryAccentColorBinding, supportsOpacity: false)
                         Spacer()
                         Text(ColorHex.normalized(themePrimaryAccentHex))
                             .font(.system(.caption, design: .monospaced))
@@ -102,16 +103,16 @@ extension SettingsView {
 
                     if themeUseDualToneAccent {
                         HStack(spacing: 12) {
-                            ColorPicker("Secondary accent", selection: secondaryAccentColorBinding, supportsOpacity: false)
+                            ColorPicker(String(localized: "Secondary accent", bundle: .localization), selection: secondaryAccentColorBinding, supportsOpacity: false)
                             Spacer()
-                            Button("Swap", systemImage: "arrow.up.arrow.down") {
+                            Button(String(localized: "Swap", bundle: .localization), systemImage: "arrow.up.arrow.down") {
                                 let primary = themePrimaryAccentHex
                                 themePrimaryAccentHex = themeSecondaryAccentHex
                                 themeSecondaryAccentHex = primary
                             }
                             .buttonStyle(.borderless)
                             .font(.caption)
-                            .help("Swap primary and secondary accent colors")
+                            .help(String(localized: "Swap primary and secondary accent colors", bundle: .localization))
 
                             Text(ColorHex.normalized(themeSecondaryAccentHex, defaultHex: "#00A3FF"))
                                 .font(.system(.caption, design: .monospaced))
@@ -120,10 +121,10 @@ extension SettingsView {
                     }
                 }
             } header: {
-                Text("Accent & Gradient")
+                Text("Accent & Gradient", bundle: .localization)
             } footer: {
                 if enabledFeatureModules.contains(.captureProfiles) {
-                    Text("Link different themes to individual Capture Profiles from the Profiles menu in the toolbar.")
+                    Text("Link different themes to individual Capture Profiles from the Profiles menu in the toolbar.", bundle: .localization)
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
@@ -131,7 +132,7 @@ extension SettingsView {
 
             Section {
                 HStack {
-                    Button("Reset Appearance to Default") {
+                    Button(String(localized: "Reset Appearance to Default", bundle: .localization)) {
                         AppSettings.resetThemeToDefaults()
                     }
                     .disabled(isDefaultAppearance)
@@ -139,7 +140,7 @@ extension SettingsView {
                     if enabledFeatureModules.contains(.captureProfiles) {
                         Spacer()
 
-                        Button("Manage Profiles…") {
+                        Button(String(localized: "Manage Profiles…", bundle: .localization)) {
                             isPresentingManageProfiles = true
                         }
                         .buttonStyle(.link)
@@ -213,10 +214,10 @@ private struct ThemeLivePreviewCard: View {
                         }
 
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Replay buffer running")
+                        Text("Replay buffer running", bundle: .localization)
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
                             .foregroundStyle(AppTheme.textPrimary)
-                        Text("04:12 · Built-in Retina Display")
+                        Text("04:12 · Built-in Retina Display", bundle: .localization)
                             .font(.system(size: 11, design: .rounded))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
@@ -227,7 +228,7 @@ private struct ThemeLivePreviewCard: View {
                         Circle()
                             .fill(AppTheme.success)
                             .frame(width: 6, height: 6)
-                        Text("Ready")
+                        Text("Ready", bundle: .localization)
                             .font(.system(size: 11, weight: .semibold, design: .rounded))
                             .foregroundStyle(AppTheme.success)
                     }
@@ -257,7 +258,7 @@ private struct ThemeLivePreviewCard: View {
                     Image(systemName: "arrow.down.doc.fill")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("Save Last 30s")
+                    Text("Save Last 30s", bundle: .localization)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
                     Spacer(minLength: 0)
@@ -273,7 +274,7 @@ private struct ThemeLivePreviewCard: View {
                     Image(systemName: "mic.fill")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(AppTheme.accent)
-                    Text("Microphone On")
+                    Text("Microphone On", bundle: .localization)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(AppTheme.textPrimary)
                     Spacer(minLength: 0)
@@ -297,7 +298,7 @@ private struct ThemeLivePreviewCard: View {
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(1)
-                    Text("ranked")
+                    Text("ranked", bundle: .localization)
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundStyle(AppTheme.accent)
                         .padding(.horizontal, 6)

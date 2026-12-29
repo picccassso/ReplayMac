@@ -1,3 +1,4 @@
+import Localization
 import ScreenCaptureKit
 import Synchronization
 
@@ -9,11 +10,11 @@ public enum CapturePermissionError: Error, CustomStringConvertible {
     public var description: String {
         switch self {
         case .denied:
-            return "Screen recording permission was denied. Please enable it in System Settings > Privacy & Security > Screen Recording."
+            return String(localized: "Screen recording permission was denied. Please enable it in System Settings > Privacy & Security > Screen Recording.", bundle: .localization)
         case .noDisplaysAvailable:
-            return "No displays available for capture."
+            return String(localized: "No displays available for capture.", bundle: .localization)
         case .pickerFailed(let error):
-            return "Picker failed: \(error.localizedDescription)"
+            return String(localized: "Picker failed: \(error.localizedDescription)", bundle: .localization)
         }
     }
 }

@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Localization
 import UniformTypeIdentifiers
 
 public enum ScreenshotSaverError: Error, LocalizedError, Sendable {
@@ -10,9 +11,9 @@ public enum ScreenshotSaverError: Error, LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .encodingFailed:
-            return "Could not encode screenshot as PNG."
+            return String(localized: "Could not encode screenshot as PNG.", bundle: .localization)
         case .writeFailed(let message):
-            return "Could not write screenshot: \(message)"
+            return String(localized: "Could not write screenshot: \(message)", bundle: .localization)
         }
     }
 }

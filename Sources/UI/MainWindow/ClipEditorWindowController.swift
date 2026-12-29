@@ -1,4 +1,5 @@
 import AppKit
+import Localization
 import SwiftUI
 
 /// One Trim & Export window per clip. Closing the window ends that edit; an
@@ -30,7 +31,7 @@ final class ClipEditorWindowController: NSWindowController, NSWindowDelegate {
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         super.init(window: window)
-        window.title = "Trim & Export — \(session.url.lastPathComponent)"
+        window.title = String(localized: "Trim & Export — \(session.url.lastPathComponent)", bundle: .localization)
         // The translucent backdrop runs under the title bar, as in the main window.
         // A clear window background lets the backdrop show the desktop fully.
         window.titlebarAppearsTransparent = true

@@ -1,6 +1,7 @@
 // @preconcurrency: kept from ClipLibraryView.swift, where this code used to
 // live, so Swift 6.1 (GitHub's macos-latest runners) checks it the same way.
 @preconcurrency import AVFoundation
+import Localization
 
 enum TrimExportError: LocalizedError {
     case cannotCreateSession
@@ -11,13 +12,13 @@ enum TrimExportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .cannotCreateSession:
-            return "Unable to create a trim export session."
+            return String(localized: "Unable to create a trim export session.", bundle: .localization)
         case .cannotBuildComposition:
-            return "Unable to prepare the selected audio track for export."
+            return String(localized: "Unable to prepare the selected audio track for export.", bundle: .localization)
         case .exportFailed:
-            return "Trim export did not complete."
+            return String(localized: "Trim export did not complete.", bundle: .localization)
         case .stalled:
-            return "The export stopped making progress and was cancelled. Please try again."
+            return String(localized: "The export stopped making progress and was cancelled. Please try again.", bundle: .localization)
         }
     }
 }

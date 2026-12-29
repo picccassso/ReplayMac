@@ -1,4 +1,5 @@
 import Foundation
+import Localization
 
 /// Where a bitrate sits against what the quality presets would pick for the
 /// same output size, frame rate and codec. Performance marks the bottom of the
@@ -70,14 +71,14 @@ public struct BitrateGuide: Equatable {
         let high = Int(sweetSpot.upperBound)
         switch zone(for: mbps) {
         case .low:
-            return "May look blocky in fast motion below \(low) Mbps."
+            return String(localized: "May look blocky in fast motion below \(low) Mbps.", bundle: .localization)
         case .sweetSpot:
             if low == high {
-                return "Sweet spot (\(low) Mbps)."
+                return String(localized: "Sweet spot (\(low) Mbps).", bundle: .localization)
             }
-            return "Sweet spot (\(low)–\(high) Mbps)."
+            return String(localized: "Sweet spot (\(low)–\(high) Mbps).", bundle: .localization)
         case .high:
-            return "Above \(high) Mbps — bigger files, subtle visual gain."
+            return String(localized: "Above \(high) Mbps — bigger files, subtle visual gain.", bundle: .localization)
         }
     }
 

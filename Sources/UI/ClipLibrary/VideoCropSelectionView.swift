@@ -1,3 +1,4 @@
+import Localization
 import SwiftUI
 
 enum CropAspectPreset: String, CaseIterable, Identifiable {
@@ -11,7 +12,7 @@ enum CropAspectPreset: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .free: return "Free"
+        case .free: return String(localized: "Free", bundle: .localization)
         case .widescreen: return "16:9"
         case .square: return "1:1"
         case .standard: return "4:3"
@@ -74,6 +75,19 @@ private enum CropHandle: CaseIterable, Identifiable {
 
     var id: String { String(describing: self) }
 
+    var accessibilityLabel: String {
+        switch self {
+        case .topLeading: return String(localized: "Crop topLeading handle", bundle: .localization)
+        case .top: return String(localized: "Crop top handle", bundle: .localization)
+        case .topTrailing: return String(localized: "Crop topTrailing handle", bundle: .localization)
+        case .leading: return String(localized: "Crop leading handle", bundle: .localization)
+        case .trailing: return String(localized: "Crop trailing handle", bundle: .localization)
+        case .bottomLeading: return String(localized: "Crop bottomLeading handle", bundle: .localization)
+        case .bottom: return String(localized: "Crop bottom handle", bundle: .localization)
+        case .bottomTrailing: return String(localized: "Crop bottomTrailing handle", bundle: .localization)
+        }
+    }
+
     var unitPoint: UnitPoint {
         switch self {
         case .topLeading: return .topLeading
@@ -134,8 +148,8 @@ struct VideoCropSelectionView: View {
                 .position(x: cropRect.midX, y: cropRect.midY)
                 .shadow(color: .black.opacity(0.45), radius: 4, y: 2)
                 .gesture(moveGesture(in: videoRect))
-                .help("Drag to move the crop area")
-                .accessibilityLabel("Move crop area")
+                .help(String(localized: "Drag to move the crop area", bundle: .localization))
+                .accessibilityLabel(String(localized: "Move crop area", bundle: .localization))
 
                 ForEach(CropHandle.allCases) { handle in
                     Circle()
@@ -146,7 +160,7 @@ struct VideoCropSelectionView: View {
                         .contentShape(Rectangle().inset(by: -7))
                         .gesture(resizeGesture(handle: handle, in: videoRect))
                         .position(position(for: handle, in: cropRect))
-                        .accessibilityLabel("Crop \(handle.id) handle")
+                        .accessibilityLabel(handle.accessibilityLabel)
                 }
             }
             .clipped()
