@@ -270,6 +270,7 @@ public actor ClipSaver {
         let fileURL = try ClipMetadata.generateUniqueFileURL(in: outputDirectory, baseName: baseName, suffix: fileNameSuffix)
 
         let writer = try AVAssetWriter(outputURL: fileURL, fileType: .mp4)
+        writer.shouldOptimizeForNetworkUse = true
         // Anything that fails from here on may already have created the file,
         // so clean it up rather than leave an unplayable clip in the library.
         do {
@@ -738,6 +739,18 @@ public actor ClipSaver {
         }
         // Best effort: the file may never have been created.
         try? FileManager.default.removeItem(at: fileURL)
+        // `shouldOptimizeForNetworkUse = true` creates an `.sb-*` staging sidecar
+        // next to `fileURL`; remove it so failed saves leave no debris behind.
+        let parentDir = fileURL.deletingLastPathComponent()
+        let sidecarPrefix = fileURL.lastPathComponent + ".sb-"
+        if let entries = try? FileManager.default.contentsOfDirectory(
+            at: parentDir,
+            includingPropertiesForKeys: nil
+        ) {
+            for entry in entries where entry.lastPathComponent.hasPrefix(sidecarPrefix) {
+                try? FileManager.default.removeItem(at: entry)
+            }
+        }
     }
 
     private final class WriterBox: @unchecked Sendable {

@@ -355,7 +355,26 @@ final class CompanionServerV2Tests: XCTestCase {
         XCTAssertEqual(foundResp.filename, "SampleClip.mp4")
         XCTAssertEqual(foundResp.fileSize, Int64(payload.count))
         XCTAssertEqual(foundResp.mimeType, "video/mp4")
+        XCTAssertNil(foundResp.hlsPath)
+        XCTAssertNil(foundResp.purpose)
         XCTAssertNil(foundResp.error)
+
+        // Download purpose echoes purpose and returns direct MP4 without HLS.
+        try await client.send(CompanionClientMessage(type: "request_clip_media", clipId: "clip-found", purpose: "download"))
+        let downloadResp = try await client.receive(CompanionClipMediaResponse.self)
+        XCTAssertEqual(downloadResp.clipId, "clip-found")
+        XCTAssertEqual(downloadResp.purpose, "download")
+        XCTAssertNil(downloadResp.hlsPath)
+        XCTAssertNotNil(downloadResp.token)
+        XCTAssertNil(downloadResp.error)
+
+        // Stream purpose on a non-video dummy file degrades gracefully to direct file without error.
+        try await client.send(CompanionClientMessage(type: "request_clip_media", clipId: "clip-found", purpose: "stream"))
+        let streamResp = try await client.receive(CompanionClipMediaResponse.self)
+        XCTAssertEqual(streamResp.clipId, "clip-found")
+        XCTAssertEqual(streamResp.purpose, "stream")
+        XCTAssertNotNil(streamResp.token)
+        XCTAssertNil(streamResp.error)
     }
 
     func testTakeScreenshotActionAndPNGMediaResponse() async throws {
@@ -499,6 +518,59 @@ final class CompanionMediaServerTests: XCTestCase {
         try FileManager.default.removeItem(at: fileURL)
         let (_, missingFileResp) = try await session.data(from: validURL)
         XCTAssertEqual((missingFileResp as? HTTPURLResponse)?.statusCode, 404)
+    }
+
+    @MainActor
+    func testHTTPMediaServerServesHLSPlaylistAndSegmentsWithAuth() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("MediaHLSTest-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let session = CompanionHLSStreamSession(directoryURL: tempDir)
+        let initBytes = Data("ftyp-moov-init".utf8)
+        let segBytes = Data("moof-mdat-segment-0".utf8)
+        try session.recordInitSegment(initBytes)
+        try session.recordMediaSegment(segBytes, duration: 1.0)
+        session.markComplete()
+
+        let mediaServer = CompanionMediaServer()
+        mediaServer.start(preferredPort: 0)
+        defer { mediaServer.stop() }
+        try await waitUntil { mediaServer.isRunning && mediaServer.listeningPort != 0 }
+
+        let token = mediaServer.issueHLSToken(for: "clip-hls", session: session)
+        let port = mediaServer.listeningPort
+        let urlSession = URLSession(configuration: .ephemeral)
+
+        let playlistURL = URL(string: "http://127.0.0.1:\(port)/hls/clip-hls/index.m3u8?token=\(token)")!
+        let (playlistData, playlistResp) = try await urlSession.data(from: playlistURL)
+        let httpPlaylist = try XCTUnwrap(playlistResp as? HTTPURLResponse)
+        XCTAssertEqual(httpPlaylist.statusCode, 200)
+        XCTAssertEqual(httpPlaylist.value(forHTTPHeaderField: "Content-Type"), "application/vnd.apple.mpegurl")
+        let playlistText = try XCTUnwrap(String(data: playlistData, encoding: .utf8))
+        XCTAssertTrue(playlistText.contains("init.mp4?token=\(token)"))
+        XCTAssertTrue(playlistText.contains("seg_0.m4s?token=\(token)"))
+
+        let initURL = URL(string: "http://127.0.0.1:\(port)/hls/clip-hls/init.mp4?token=\(token)")!
+        let (fetchedInit, initResp) = try await urlSession.data(from: initURL)
+        XCTAssertEqual((initResp as? HTTPURLResponse)?.statusCode, 200)
+        XCTAssertEqual(fetchedInit, initBytes)
+
+        let segURL = URL(string: "http://127.0.0.1:\(port)/hls/clip-hls/seg_0.m4s?token=\(token)")!
+        let (fetchedSeg, segResp) = try await urlSession.data(from: segURL)
+        let httpSeg = try XCTUnwrap(segResp as? HTTPURLResponse)
+        XCTAssertEqual(httpSeg.statusCode, 200)
+        XCTAssertEqual(httpSeg.value(forHTTPHeaderField: "Content-Type"), "video/iso.segment")
+        XCTAssertEqual(fetchedSeg, segBytes)
+
+        // Wrong token or unpublished segment -> 401 / 404
+        let badTokenURL = URL(string: "http://127.0.0.1:\(port)/hls/clip-hls/index.m3u8?token=bad")!
+        let (_, badResp) = try await urlSession.data(from: badTokenURL)
+        XCTAssertEqual((badResp as? HTTPURLResponse)?.statusCode, 401)
+
+        let missingSegURL = URL(string: "http://127.0.0.1:\(port)/hls/clip-hls/seg_99.m4s?token=\(token)")!
+        let (_, missingResp) = try await urlSession.data(from: missingSegURL)
+        XCTAssertEqual((missingResp as? HTTPURLResponse)?.statusCode, 404)
     }
 
     @MainActor

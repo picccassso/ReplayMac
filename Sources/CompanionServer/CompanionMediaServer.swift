@@ -60,12 +60,26 @@ enum HTTPRangeParser {
     }
 }
 
-/// Pure HTTP/1.x request-head parser for `GET` / `HEAD /clips/<clipId>?token=<token>`.
+/// Pure HTTP/1.x request-head parser for `GET` / `HEAD /clips/<clipId>?token=<token>`
+/// and `GET` / `HEAD /hls/<clipId>/<resource>?token=<token>`.
 struct CompanionMediaHTTPRequest: Equatable {
+    enum Route: Equatable {
+        case clip(clipId: String)
+        case hls(clipId: String, resource: String)
+    }
+
     let method: String
-    let clipId: String
+    let route: Route
     let token: String?
     let rangeHeader: String?
+    let keepAlive: Bool
+
+    var clipId: String {
+        switch route {
+        case .clip(let clipId): return clipId
+        case .hls(let clipId, _): return clipId
+        }
+    }
 
     enum ParseError: Error, Equatable {
         case badRequest
@@ -89,46 +103,79 @@ struct CompanionMediaHTTPRequest: Equatable {
         guard method == "GET" || method == "HEAD" else {
             return .failure(.methodNotAllowed)
         }
+        let httpVersion = tokens.count >= 3 ? String(tokens[2]).uppercased() : "HTTP/1.1"
 
         let target = String(tokens[1])
         guard let components = URLComponents(string: target) else {
             return .failure(.badRequest)
         }
         let path = components.path
-        let prefix = "/clips/"
-        guard path.hasPrefix(prefix) else {
-            return .failure(.notFound)
-        }
-        let clipId = String(path.dropFirst(prefix.count))
-        guard !clipId.isEmpty, !clipId.contains("/") else {
+        let route: Route
+        if path.hasPrefix("/clips/") {
+            let clipId = String(path.dropFirst("/clips/".count))
+            guard !clipId.isEmpty, !clipId.contains("/"), !clipId.contains("..") else {
+                return .failure(.notFound)
+            }
+            route = .clip(clipId: clipId)
+        } else if path.hasPrefix("/hls/") {
+            let remainder = String(path.dropFirst("/hls/".count))
+            let parts = remainder.split(separator: "/", omittingEmptySubsequences: false)
+            guard parts.count == 2 else {
+                return .failure(.notFound)
+            }
+            let clipId = String(parts[0])
+            let resource = String(parts[1])
+            guard !clipId.isEmpty, !resource.isEmpty,
+                  !clipId.contains(".."), !resource.contains("..") else {
+                return .failure(.notFound)
+            }
+            route = .hls(clipId: clipId, resource: resource)
+        } else {
             return .failure(.notFound)
         }
 
         let token = components.queryItems?.first(where: { $0.name == "token" })?.value
         var rangeHeader: String?
+        var connectionHeader: String?
         for line in lines.dropFirst() {
             guard let colon = line.firstIndex(of: ":") else { continue }
             let name = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+            let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
             if name == "range" {
-                rangeHeader = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-                break
+                rangeHeader = value
+            } else if name == "connection" {
+                connectionHeader = value.lowercased()
             }
+        }
+
+        let keepAlive: Bool
+        if httpVersion == "HTTP/1.0" {
+            keepAlive = connectionHeader?.contains("keep-alive") ?? false
+        } else {
+            keepAlive = !(connectionHeader?.contains("close") ?? false)
         }
 
         return .success(CompanionMediaHTTPRequest(
             method: method,
-            clipId: clipId,
+            route: route,
             token: token,
-            rangeHeader: rangeHeader
+            rangeHeader: rangeHeader,
+            keepAlive: keepAlive
         ))
     }
 }
 
-/// Thread-safe store of short-lived per-clip playback tokens.
+/// Thread-safe store of short-lived per-clip playback tokens (both direct files
+/// and live progressive HLS stream sessions).
 final class CompanionMediaTokenStore: @unchecked Sendable {
-    private struct Entry {
+    private enum Target: Sendable {
+        case file(URL)
+        case hls(CompanionHLSStreamSession)
+    }
+
+    private struct Entry: Sendable {
         let clipId: String
-        let fileURL: URL
+        let target: Target
         let expiresAt: Date
     }
 
@@ -142,7 +189,17 @@ final class CompanionMediaTokenStore: @unchecked Sendable {
 
     func issueToken(for clipId: String, fileURL: URL, now: Date = Date()) -> String {
         let token = Self.makeRandomHexToken()
-        let entry = Entry(clipId: clipId, fileURL: fileURL, expiresAt: now.addingTimeInterval(ttl))
+        let entry = Entry(clipId: clipId, target: .file(fileURL), expiresAt: now.addingTimeInterval(ttl))
+        lock.lock()
+        pruneLocked(now: now)
+        entries[token] = entry
+        lock.unlock()
+        return token
+    }
+
+    func issueHLSToken(for clipId: String, session: CompanionHLSStreamSession, now: Date = Date()) -> String {
+        let token = Self.makeRandomHexToken()
+        let entry = Entry(clipId: clipId, target: .hls(session), expiresAt: now.addingTimeInterval(ttl))
         lock.lock()
         pruneLocked(now: now)
         entries[token] = entry
@@ -156,10 +213,24 @@ final class CompanionMediaTokenStore: @unchecked Sendable {
         pruneLocked(now: now)
         guard let entry = entries[token],
               entry.expiresAt > now,
-              entry.clipId.caseInsensitiveCompare(clipId) == .orderedSame else {
+              entry.clipId.caseInsensitiveCompare(clipId) == .orderedSame,
+              case .file(let url) = entry.target else {
             return nil
         }
-        return entry.fileURL
+        return url
+    }
+
+    func resolveHLS(token: String, clipId: String, now: Date = Date()) -> CompanionHLSStreamSession? {
+        lock.lock()
+        defer { lock.unlock() }
+        pruneLocked(now: now)
+        guard let entry = entries[token],
+              entry.expiresAt > now,
+              entry.clipId.caseInsensitiveCompare(clipId) == .orderedSame,
+              case .hls(let session) = entry.target else {
+            return nil
+        }
+        return session
     }
 
     func removeAll() {
@@ -197,7 +268,7 @@ final class CompanionMediaTokenStore: @unchecked Sendable {
 public final class CompanionMediaServer {
     public static let defaultTokenTTL: TimeInterval = 15 * 60
     nonisolated private static let maxHeaderBytes = 16 * 1024
-    nonisolated private static let streamChunkSize = 64 * 1024
+    nonisolated private static let streamChunkSize = 256 * 1024
 
     public private(set) var isRunning = false
     public private(set) var listeningPort: UInt16 = 0 {
@@ -211,7 +282,7 @@ public final class CompanionMediaServer {
 
     private let tokenStore: CompanionMediaTokenStore
     private let serverQueue = DispatchQueue(label: "com.replaymac.companion-media-server", qos: .userInitiated)
-    private let ioQueue = DispatchQueue(label: "com.replaymac.companion-media-io", qos: .utility)
+    private let ioQueue = DispatchQueue(label: "com.replaymac.companion-media-io", qos: .userInitiated, attributes: .concurrent)
 
     private var listener: NWListener?
     private var activeConnections: [UUID: NWConnection] = [:]
@@ -255,6 +326,10 @@ public final class CompanionMediaServer {
             return "image/heic"
         case "webp":
             return "image/webp"
+        case "m3u8":
+            return "application/vnd.apple.mpegurl"
+        case "m4s":
+            return "video/iso.segment"
         default:
             return "video/mp4"
         }
@@ -262,6 +337,10 @@ public final class CompanionMediaServer {
 
     public func issueToken(for clipId: String, fileURL: URL) -> String {
         tokenStore.issueToken(for: clipId, fileURL: fileURL)
+    }
+
+    func issueHLSToken(for clipId: String, session: CompanionHLSStreamSession) -> String {
+        tokenStore.issueHLSToken(for: clipId, session: session)
     }
 
     var activeTokenCount: Int {
@@ -360,6 +439,13 @@ public final class CompanionMediaServer {
         connectionId: UUID,
         accumulated: Data
     ) {
+        if let headerRange = accumulated.range(of: Data("\r\n\r\n".utf8)) {
+            let headerData = Data(accumulated[..<headerRange.lowerBound])
+            let leftover = Data(accumulated[headerRange.upperBound...])
+            handleParsedHeader(headerData, leftover: leftover, on: connection, connectionId: connectionId)
+            return
+        }
+
         connection.receive(minimumIncompleteLength: 1, maximumLength: Self.maxHeaderBytes) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             if error != nil {
@@ -373,8 +459,9 @@ public final class CompanionMediaServer {
             }
 
             if let headerRange = buffer.range(of: Data("\r\n\r\n".utf8)) {
-                let headerData = buffer[..<headerRange.lowerBound]
-                self.handleParsedHeader(Data(headerData), on: connection, connectionId: connectionId)
+                let headerData = Data(buffer[..<headerRange.lowerBound])
+                let leftover = Data(buffer[headerRange.upperBound...])
+                self.handleParsedHeader(headerData, leftover: leftover, on: connection, connectionId: connectionId)
                 return
             }
 
@@ -394,6 +481,7 @@ public final class CompanionMediaServer {
 
     nonisolated private func handleParsedHeader(
         _ headerData: Data,
+        leftover: Data,
         on connection: NWConnection,
         connectionId: UUID
     ) {
@@ -412,13 +500,124 @@ public final class CompanionMediaServer {
             return
         }
 
-        guard let token = parsed.token,
-              !token.isEmpty,
-              let fileURL = tokenStore.resolve(token: token, clipId: parsed.clipId) else {
+        guard let token = parsed.token, !token.isEmpty else {
             sendErrorResponse(status: "401 Unauthorized", on: connection, connectionId: connectionId)
             return
         }
 
+        let isHead = parsed.method == "HEAD"
+        switch parsed.route {
+        case .clip(let clipId):
+            guard let fileURL = tokenStore.resolve(token: token, clipId: clipId) else {
+                sendErrorResponse(status: "401 Unauthorized", on: connection, connectionId: connectionId)
+                return
+            }
+            serveFile(
+                at: fileURL,
+                rangeHeader: parsed.rangeHeader,
+                isHead: isHead,
+                cacheControl: nil,
+                keepAlive: parsed.keepAlive,
+                leftover: leftover,
+                on: connection,
+                connectionId: connectionId
+            )
+
+        case .hls(let clipId, let resource):
+            guard let session = tokenStore.resolveHLS(token: token, clipId: clipId) else {
+                sendErrorResponse(status: "401 Unauthorized", on: connection, connectionId: connectionId)
+                return
+            }
+            if resource == "index.m3u8" {
+                let (playlistData, isComplete) = session.renderPlaylist(token: token)
+                let cacheControl = isComplete ? "private, max-age=300" : "no-cache, no-store"
+                sendDataResponse(
+                    data: playlistData,
+                    contentType: "application/vnd.apple.mpegurl",
+                    cacheControl: cacheControl,
+                    isHead: isHead,
+                    keepAlive: parsed.keepAlive,
+                    leftover: leftover,
+                    on: connection,
+                    connectionId: connectionId
+                )
+                return
+            }
+
+            guard let fileURL = session.fileURL(forResource: resource) else {
+                sendErrorResponse(status: "404 Not Found", on: connection, connectionId: connectionId)
+                return
+            }
+            serveFile(
+                at: fileURL,
+                rangeHeader: parsed.rangeHeader,
+                isHead: isHead,
+                cacheControl: "private, max-age=3600",
+                keepAlive: parsed.keepAlive,
+                leftover: leftover,
+                on: connection,
+                connectionId: connectionId
+            )
+        }
+    }
+
+    nonisolated private static func connectionHeaders(keepAlive: Bool) -> [String] {
+        if keepAlive {
+            return ["Connection: keep-alive", "Keep-Alive: timeout=15, max=100"]
+        }
+        return ["Connection: close"]
+    }
+
+    nonisolated private func sendDataResponse(
+        data: Data,
+        contentType: String,
+        cacheControl: String?,
+        isHead: Bool,
+        keepAlive: Bool,
+        leftover: Data,
+        on connection: NWConnection,
+        connectionId: UUID
+    ) {
+        var headerLines = [
+            "HTTP/1.1 200 OK",
+            "Content-Length: \(data.count)",
+            "Content-Type: \(contentType)"
+        ]
+        if let cacheControl {
+            headerLines.append("Cache-Control: \(cacheControl)")
+        }
+        headerLines.append(contentsOf: Self.connectionHeaders(keepAlive: keepAlive))
+        headerLines.append("")
+        headerLines.append("")
+
+        var payload = Data(headerLines.joined(separator: "\r\n").utf8)
+        if !isHead {
+            payload.append(data)
+        }
+
+        connection.send(content: payload, isComplete: !keepAlive, completion: .contentProcessed { [weak self] error in
+            guard let self else {
+                connection.cancel()
+                return
+            }
+            if error != nil || !keepAlive {
+                self.closeConnection(connection, connectionId: connectionId)
+                return
+            }
+            self.receiveRequestHeaders(on: connection, connectionId: connectionId, accumulated: leftover)
+        })
+    }
+
+    nonisolated private func serveFile(
+        at fileURL: URL,
+        rangeHeader: String?,
+        isHead: Bool,
+        cacheControl: String?,
+        keepAlive: Bool,
+        leftover: Data,
+        on connection: NWConnection,
+        connectionId: UUID
+    ) {
         let fileSize: Int64
         let fileHandle: FileHandle
         do {
@@ -435,26 +634,30 @@ public final class CompanionMediaServer {
         }
 
         let contentType = Self.mimeType(for: fileURL)
-        let isHead = parsed.method == "HEAD"
-        if let rangeHeader = parsed.rangeHeader {
+        if let rangeHeader {
             switch HTTPRangeParser.parse(rangeHeader, fileSize: fileSize) {
             case .success(let range):
                 let length = range.upperBound - range.lowerBound + 1
-                let headers = [
+                var headerLines = [
                     "HTTP/1.1 206 Partial Content",
                     "Accept-Ranges: bytes",
                     "Content-Range: bytes \(range.lowerBound)-\(range.upperBound)/\(fileSize)",
                     "Content-Length: \(length)",
-                    "Content-Type: \(contentType)",
-                    "Connection: close",
-                    "",
-                    ""
-                ].joined(separator: "\r\n")
+                    "Content-Type: \(contentType)"
+                ]
+                if let cacheControl {
+                    headerLines.append("Cache-Control: \(cacheControl)")
+                }
+                headerLines.append(contentsOf: Self.connectionHeaders(keepAlive: keepAlive))
+                headerLines.append("")
+                headerLines.append("")
                 sendHeadersAndStream(
-                    headers: headers,
+                    headers: headerLines.joined(separator: "\r\n"),
                     fileHandle: fileHandle,
                     startOffset: range.lowerBound,
                     length: isHead ? 0 : length,
+                    keepAlive: keepAlive,
+                    leftover: leftover,
                     on: connection,
                     connectionId: connectionId
                 )
@@ -476,20 +679,25 @@ public final class CompanionMediaServer {
             return
         }
 
-        let headers = [
+        var headerLines = [
             "HTTP/1.1 200 OK",
             "Accept-Ranges: bytes",
             "Content-Length: \(fileSize)",
-            "Content-Type: \(contentType)",
-            "Connection: close",
-            "",
-            ""
-        ].joined(separator: "\r\n")
+            "Content-Type: \(contentType)"
+        ]
+        if let cacheControl {
+            headerLines.append("Cache-Control: \(cacheControl)")
+        }
+        headerLines.append(contentsOf: Self.connectionHeaders(keepAlive: keepAlive))
+        headerLines.append("")
+        headerLines.append("")
         sendHeadersAndStream(
-            headers: headers,
+            headers: headerLines.joined(separator: "\r\n"),
             fileHandle: fileHandle,
             startOffset: 0,
             length: isHead ? 0 : fileSize,
+            keepAlive: keepAlive,
+            leftover: leftover,
             on: connection,
             connectionId: connectionId
         )
@@ -500,20 +708,31 @@ public final class CompanionMediaServer {
         fileHandle: FileHandle,
         startOffset: Int64,
         length: Int64,
+        keepAlive: Bool,
+        leftover: Data,
         on connection: NWConnection,
         connectionId: UUID
     ) {
         let headerData = Data(headers.utf8)
         let finishImmediately = length <= 0
-        connection.send(content: headerData, isComplete: finishImmediately, completion: .contentProcessed { [weak self] error in
+        connection.send(content: headerData, isComplete: finishImmediately && !keepAlive, completion: .contentProcessed { [weak self] error in
             guard let self else {
                 try? fileHandle.close()
                 connection.cancel()
                 return
             }
-            if error != nil || finishImmediately {
+            if error != nil {
                 try? fileHandle.close()
                 self.closeConnection(connection, connectionId: connectionId)
+                return
+            }
+            if finishImmediately {
+                try? fileHandle.close()
+                if keepAlive {
+                    self.receiveRequestHeaders(on: connection, connectionId: connectionId, accumulated: leftover)
+                } else {
+                    self.closeConnection(connection, connectionId: connectionId)
+                }
                 return
             }
             self.ioQueue.async {
@@ -522,6 +741,8 @@ public final class CompanionMediaServer {
                     self.streamNextChunk(
                         fileHandle: fileHandle,
                         remaining: length,
+                        keepAlive: keepAlive,
+                        leftover: leftover,
                         on: connection,
                         connectionId: connectionId
                     )
@@ -536,12 +757,18 @@ public final class CompanionMediaServer {
     nonisolated private func streamNextChunk(
         fileHandle: FileHandle,
         remaining: Int64,
+        keepAlive: Bool,
+        leftover: Data,
         on connection: NWConnection,
         connectionId: UUID
     ) {
         guard remaining > 0 else {
             try? fileHandle.close()
-            closeConnection(connection, connectionId: connectionId)
+            if keepAlive {
+                receiveRequestHeaders(on: connection, connectionId: connectionId, accumulated: leftover)
+            } else {
+                closeConnection(connection, connectionId: connectionId)
+            }
             return
         }
 
@@ -564,21 +791,32 @@ public final class CompanionMediaServer {
         let nextRemaining = remaining - Int64(chunk.count)
         let isLastChunk = nextRemaining <= 0
 
-        connection.send(content: chunk, isComplete: isLastChunk, completion: .contentProcessed { [weak self] error in
+        connection.send(content: chunk, isComplete: isLastChunk && !keepAlive, completion: .contentProcessed { [weak self] error in
             guard let self else {
                 try? fileHandle.close()
                 connection.cancel()
                 return
             }
-            if error != nil || isLastChunk {
+            if error != nil {
                 try? fileHandle.close()
                 self.closeConnection(connection, connectionId: connectionId)
+                return
+            }
+            if isLastChunk {
+                try? fileHandle.close()
+                if keepAlive {
+                    self.receiveRequestHeaders(on: connection, connectionId: connectionId, accumulated: leftover)
+                } else {
+                    self.closeConnection(connection, connectionId: connectionId)
+                }
                 return
             }
             self.ioQueue.async {
                 self.streamNextChunk(
                     fileHandle: fileHandle,
                     remaining: nextRemaining,
+                    keepAlive: keepAlive,
+                    leftover: leftover,
                     on: connection,
                     connectionId: connectionId
                 )

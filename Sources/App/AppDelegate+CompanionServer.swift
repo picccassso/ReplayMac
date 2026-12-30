@@ -255,12 +255,16 @@ extension AppDelegate {
         companionServer.onAudioLevelSubscriptionChanged = { [weak self] subscribed in
             self?.refreshCompanionAudioLevelPreview(subscribed: subscribed)
         }
+        companionServer.onClientConnected = { [weak self] in
+            self?.prewarmLatestClipForCompanion()
+        }
         companionServer.snapshotProvider = { [weak self] in
             self?.buildCompanionStateSnapshot(type: "state_snapshot") ?? CompanionStateSnapshot.empty
         }
 
         mainWindowState.onRecentClipsUpdated = { [weak self] in
             self?.broadcastCompanionSnapshot()
+            self?.prewarmLatestClipForCompanion()
         }
 
         menuBarState.onSaveStatusChanged = { [weak self] in
@@ -490,6 +494,14 @@ extension AppDelegate {
             .sink { [weak self] in
                 self?.broadcastCompanionSnapshot()
             }
+    }
+
+    func prewarmLatestClipForCompanion() {
+        guard companionServer.isRunning, companionServer.connectedClientsCount > 0 else { return }
+        guard let latestVideo = mainWindowState.recentClips.first(where: { !$0.kind.isScreenshot }) else {
+            return
+        }
+        companionServer.prewarmClipForStreaming(url: latestVideo.url)
     }
 
     func broadcastCompanionSnapshot(isStateChange: Bool = true) {

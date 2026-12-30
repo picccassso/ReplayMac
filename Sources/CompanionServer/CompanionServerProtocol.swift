@@ -66,6 +66,8 @@ public struct CompanionClientMessage: Codable, Sendable {
     public let size: String?
     /// Active flag for `push_to_mute`.
     public let active: Bool?
+    /// Requested media delivery purpose for `request_clip_media` (`"stream"` or `"download"`).
+    public let purpose: String?
 
     public init(
         type: String,
@@ -88,7 +90,8 @@ public struct CompanionClientMessage: Codable, Sendable {
         newName: String? = nil,
         position: String? = nil,
         size: String? = nil,
-        active: Bool? = nil
+        active: Bool? = nil,
+        purpose: String? = nil
     ) {
         self.type = type
         self.deviceId = deviceId
@@ -111,6 +114,7 @@ public struct CompanionClientMessage: Codable, Sendable {
         self.position = position
         self.size = size
         self.active = active
+        self.purpose = purpose
     }
 }
 
@@ -771,6 +775,10 @@ public struct CompanionClipMediaResponse: Codable, Sendable, Equatable {
     public let filename: String?
     public let fileSize: Int64?
     public let mimeType: String?
+    /// Relative HTTP path (including query token) for progressive HLS streaming when available.
+    public let hlsPath: String?
+    /// Echoed request purpose (`"stream"` or `"download"`), nil for legacy requests.
+    public let purpose: String?
     public let error: String?
 
     public init(
@@ -781,6 +789,8 @@ public struct CompanionClipMediaResponse: Codable, Sendable, Equatable {
         filename: String? = nil,
         fileSize: Int64? = nil,
         mimeType: String? = nil,
+        hlsPath: String? = nil,
+        purpose: String? = nil,
         error: String? = nil
     ) {
         self.type = type
@@ -790,6 +800,8 @@ public struct CompanionClipMediaResponse: Codable, Sendable, Equatable {
         self.filename = filename
         self.fileSize = fileSize
         self.mimeType = mimeType
+        self.hlsPath = hlsPath
+        self.purpose = purpose
         self.error = error
     }
 }

@@ -86,6 +86,7 @@ public final class CompanionServer: ObservableObject {
     public var onGetThumbnail: (@MainActor (String) async -> Data?)?
     public var audioLevelProvider: (@MainActor () -> (microphone: Double, systemAudio: Double))?
     public var onAudioLevelSubscriptionChanged: (@MainActor (Bool) -> Void)?
+    public var onClientConnected: (@MainActor () -> Void)?
     public var snapshotProvider: (@MainActor () -> CompanionStateSnapshot)?
 
     public var hasAudioLevelSubscribers: Bool {
@@ -100,6 +101,7 @@ public final class CompanionServer: ObservableObject {
     private var listener: NWListener?
     public let mediaServer = CompanionMediaServer()
     private let mediaTranscoder = CompanionMediaTranscoder()
+    private let hlsStreamer = CompanionHLSStreamer()
     private let serverQueue = DispatchQueue(label: "com.replaymac.companion-server", qos: .userInitiated)
     private var activeConnections: [UUID: NWConnection] = [:]
     /// Connections that have signed in, and the device each belongs to.
@@ -511,7 +513,7 @@ public final class CompanionServer: ObservableObject {
                 }
             case "request_clip_media", "requestClipMedia":
                 if let clipId = message.clipId {
-                    handleRequestClipMedia(clipId: clipId, to: connection)
+                    handleRequestClipMedia(clipId: clipId, purpose: message.purpose, to: connection)
                 }
             case "set_volume", "setVolume":
                 if let target = message.target, let volume = message.volume {
@@ -688,6 +690,7 @@ public final class CompanionServer: ObservableObject {
         connectionDevices[connectionId] = deviceId
         updateConnectedClients()
         sendApproval(to: connection, deviceId: deviceId, deviceName: deviceName, newSecret: newSecret)
+        onClientConnected?()
     }
 
     private func sendApproval(to connection: NWConnection, deviceId: String, deviceName: String, newSecret: Data?) {
@@ -916,25 +919,130 @@ public final class CompanionServer: ObservableObject {
         }
     }
 
-    private func handleRequestClipMedia(clipId: String, to connection: NWConnection) {
+    /// Pre-warms a clip's 720p HLS preview cache in the background when at least
+    /// one companion client is connected so tapping Play starts instantaneously.
+    public func prewarmClipForStreaming(url: URL) {
+        guard isRunning, connectedClientsCount > 0 else { return }
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        let mimeType = CompanionMediaServer.mimeType(for: url)
+        guard !mimeType.hasPrefix("image/") else { return }
+        let streamer = hlsStreamer
+        Task(priority: .utility) {
+            await streamer.prewarm(for: url)
+        }
+    }
+
+    private func handleRequestClipMedia(clipId: String, purpose: String?, to connection: NWConnection) {
+        let normalizedPurpose = purpose?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let isStreamRequest = normalizedPurpose == "stream"
+
         guard let fileURL = onResolveClipMediaURL?(clipId) else {
-            send(CompanionClipMediaResponse(clipId: clipId, error: String(localized: "Clip not found.", bundle: .localization)), to: connection)
+            send(
+                CompanionClipMediaResponse(
+                    clipId: clipId,
+                    purpose: normalizedPurpose,
+                    error: String(localized: "Clip not found.", bundle: .localization)
+                ),
+                to: connection
+            )
             return
         }
         guard FileManager.default.fileExists(atPath: fileURL.path),
               (try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.size]) is NSNumber else {
-            send(CompanionClipMediaResponse(clipId: clipId, error: String(localized: "Clip file is missing on disk.", bundle: .localization)), to: connection)
+            send(
+                CompanionClipMediaResponse(
+                    clipId: clipId,
+                    purpose: normalizedPurpose,
+                    error: String(localized: "Clip file is missing on disk.", bundle: .localization)
+                ),
+                to: connection
+            )
             return
         }
         guard mediaServer.isRunning, mediaServer.listeningPort > 0 else {
-            send(CompanionClipMediaResponse(clipId: clipId, error: String(localized: "Media server is not ready.", bundle: .localization)), to: connection)
+            send(
+                CompanionClipMediaResponse(
+                    clipId: clipId,
+                    purpose: normalizedPurpose,
+                    error: String(localized: "Media server is not ready.", bundle: .localization)
+                ),
+                to: connection
+            )
             return
         }
 
         let mimeType = CompanionMediaServer.mimeType(for: fileURL)
         let isImage = mimeType.hasPrefix("image/")
         let transcoder = mediaTranscoder
+        let streamer = hlsStreamer
+
         Task { @MainActor [weak self] in
+            if isStreamRequest && !isImage {
+                let preparation = await streamer.prepareStream(for: fileURL)
+                guard let self, self.isRunning, self.mediaServer.isRunning, self.mediaServer.listeningPort > 0 else {
+                    return
+                }
+                guard connection.state == .ready else {
+                    return
+                }
+                switch preparation {
+                case .hls(let session):
+                    let token = self.mediaServer.issueHLSToken(for: clipId, session: session)
+                    var components = URLComponents()
+                    components.path = "/hls/\(clipId)/index.m3u8"
+                    components.queryItems = [URLQueryItem(name: "token", value: token)]
+                    let hlsPath = components.string ?? "/hls/\(clipId)/index.m3u8?token=\(token)"
+                    self.send(
+                        CompanionClipMediaResponse(
+                            clipId: clipId,
+                            httpPort: self.mediaServer.listeningPort,
+                            token: token,
+                            filename: fileURL.lastPathComponent,
+                            fileSize: nil,
+                            mimeType: "application/vnd.apple.mpegurl",
+                            hlsPath: hlsPath,
+                            purpose: normalizedPurpose,
+                            error: nil
+                        ),
+                        to: connection
+                    )
+                    return
+
+                case .directFile(let directURL):
+                    guard let attributes = try? FileManager.default.attributesOfItem(atPath: directURL.path),
+                          let sizeNumber = attributes[.size] as? NSNumber else {
+                        self.send(
+                            CompanionClipMediaResponse(
+                                clipId: clipId,
+                                purpose: normalizedPurpose,
+                                error: String(localized: "Clip file is missing on disk.", bundle: .localization)
+                            ),
+                            to: connection
+                        )
+                        return
+                    }
+                    let token = self.mediaServer.issueToken(for: clipId, fileURL: directURL)
+                    self.send(
+                        CompanionClipMediaResponse(
+                            clipId: clipId,
+                            httpPort: self.mediaServer.listeningPort,
+                            token: token,
+                            filename: fileURL.lastPathComponent,
+                            fileSize: sizeNumber.int64Value,
+                            mimeType: mimeType,
+                            hlsPath: nil,
+                            purpose: normalizedPurpose,
+                            error: nil
+                        ),
+                        to: connection
+                    )
+                    return
+
+                case .fallbackToMP4:
+                    break
+                }
+            }
+
             let servedURL = isImage ? fileURL : await transcoder.prepareCompatibleMedia(for: fileURL)
             guard let self, self.isRunning, self.mediaServer.isRunning, self.mediaServer.listeningPort > 0 else {
                 return
@@ -944,7 +1052,14 @@ public final class CompanionServer: ObservableObject {
             }
             guard let attributes = try? FileManager.default.attributesOfItem(atPath: servedURL.path),
                   let sizeNumber = attributes[.size] as? NSNumber else {
-                self.send(CompanionClipMediaResponse(clipId: clipId, error: String(localized: "Clip file is missing on disk.", bundle: .localization)), to: connection)
+                self.send(
+                    CompanionClipMediaResponse(
+                        clipId: clipId,
+                        purpose: normalizedPurpose,
+                        error: String(localized: "Clip file is missing on disk.", bundle: .localization)
+                    ),
+                    to: connection
+                )
                 return
             }
 
@@ -957,6 +1072,8 @@ public final class CompanionServer: ObservableObject {
                     filename: fileURL.lastPathComponent,
                     fileSize: sizeNumber.int64Value,
                     mimeType: mimeType,
+                    hlsPath: nil,
+                    purpose: normalizedPurpose,
                     error: nil
                 ),
                 to: connection
