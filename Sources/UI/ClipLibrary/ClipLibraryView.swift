@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Capture
 import Localization
 import Save
 import UniformTypeIdentifiers
@@ -16,6 +17,7 @@ public struct ClipLibraryView: View {
     @Default(.clipLibraryFavoritesOnly) var favoritesOnly
     @Default(.clipLibraryDateFilter) var dateFilter
     @Default(.clipLibrarySelectedTags) var selectedTags
+    @Default(.clipLibrarySelectedGames) var selectedGames
     @Default(.clipLibraryDateFormat) var dateFormat
     @Default(.clipLibraryTableDensity) var tableDensity
     @Default(.clipLibraryVisibleColumns) var visibleColumns
@@ -23,6 +25,7 @@ public struct ClipLibraryView: View {
     @Default(.clipLibraryGridShowTagBadges) var gridShowTagBadges
     @Default(.clipLibraryGridShowDurationBadge) var gridShowDurationBadge
     @Default(.clipLibraryGridShowFavoriteBadge) var gridShowFavoriteBadge
+    @Default(.clipLibraryGridShowGameLabel) var gridShowGameLabel
 
     @ObservedObject var state: ClipLibraryState
     @ObservedObject var model: ClipLibraryViewModel
@@ -115,6 +118,23 @@ public struct ClipLibraryView: View {
         } message: {
             Text("Move \(selectedRows.count) clips to Trash? Favorites are included.", bundle: .localization)
         }
+        .alert(String(localized: "Set Custom Game Name", bundle: .localization), isPresented: customGameAlertBinding) {
+            TextField(String(localized: "Game name", bundle: .localization), text: $state.customGameDraft)
+            Button(String(localized: "Save", bundle: .localization)) {
+                if let targets = state.customGameTargets {
+                    model.setGame(name: state.customGameDraft, bundleID: nil, for: targets)
+                    syncDraftFromSelection()
+                }
+                state.customGameTargets = nil
+                state.customGameDraft = ""
+            }
+            Button(String(localized: "Cancel", bundle: .localization), role: .cancel) {
+                state.customGameTargets = nil
+                state.customGameDraft = ""
+            }
+        } message: {
+            Text("Enter a game name to assign to the selected clip(s).", bundle: .localization)
+        }
         .sheet(isPresented: previewSheetBinding) {
             if let previewURL = state.previewURL {
                 ClipPreviewView(url: previewURL) {
@@ -171,7 +191,7 @@ public struct ClipLibraryView: View {
     }
 
     private var hasActiveFilters: Bool {
-        favoritesOnly || dateFilter != .all || !selectedTags.isEmpty
+        favoritesOnly || dateFilter != .all || !selectedTags.isEmpty || !selectedGames.isEmpty
     }
 
     private var librarySummaryHeader: some View {
@@ -258,6 +278,11 @@ public struct ClipLibraryView: View {
                 if dateFilter != .all {
                     filterChip(title: dateFilter.title, systemImage: "calendar", tint: AppTheme.accent) {
                         dateFilter = .all
+                    }
+                }
+                ForEach(selectedGames, id: \.self) { game in
+                    filterChip(title: game, systemImage: "gamecontroller.fill", tint: AppTheme.accent) {
+                        selectedGames.removeAll { $0.caseInsensitiveCompare(game) == .orderedSame }
                     }
                 }
                 ForEach(selectedTags, id: \.self) { tag in
@@ -361,6 +386,9 @@ public struct ClipLibraryView: View {
                     .disabled(windowState.exports.isBusy || !canExportGIF(row))
                 Button(String(localized: "Edit Info…", bundle: .localization)) { editInfo(for: row) }
                 Button(String(localized: "Copy File", bundle: .localization)) { copyFile(row.info.fileURL) }
+            }
+            Menu(String(localized: "Set Game…", bundle: .localization)) {
+                setGameMenuContent(for: targets)
             }
             Button(String(localized: "Reveal in Finder", bundle: .localization)) {
                 NSWorkspace.shared.activateFileViewerSelecting(targets.map(\.info.fileURL))
@@ -589,6 +617,19 @@ public struct ClipLibraryView: View {
                             .textFieldStyle(.roundedBorder)
                             .disabled(isProtected)
                             .onSubmit { saveChanges(for: row) }
+
+                        Menu {
+                            setGameMenuContent(for: [row])
+                        } label: {
+                            Label(
+                                row.gameLabel ?? String(localized: "Game", bundle: .localization),
+                                systemImage: row.gameLabel != nil ? "gamecontroller.fill" : "gamecontroller"
+                            )
+                            .lineLimit(1)
+                        }
+                        .controlSize(.small)
+                        .fixedSize()
+                        .help(String(localized: "Assign or clear game", bundle: .localization))
                     }
 
                     HStack(spacing: 10) {
@@ -640,6 +681,15 @@ public struct ClipLibraryView: View {
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
             }
             .controlSize(.small)
+
+            Menu {
+                setGameMenuContent(for: rows)
+            } label: {
+                Label(String(localized: "Game", bundle: .localization), systemImage: "gamecontroller")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+            }
+            .controlSize(.small)
+            .fixedSize()
 
             ShareLink(items: rows.map(\.info.fileURL)) {
                 Label(String(localized: "Share", bundle: .localization), systemImage: "square.and.arrow.up")
@@ -715,6 +765,7 @@ public struct ClipLibraryView: View {
             favoritesOnly: favoritesOnly,
             dateFilter: dateFilter,
             selectedTags: selectedTags,
+            selectedGames: selectedGames,
             searchText: state.searchText
         )
     }
@@ -724,6 +775,7 @@ public struct ClipLibraryView: View {
             showTagBadges: gridShowTagBadges,
             showDurationBadge: gridShowDurationBadge,
             showFavoriteBadge: gridShowFavoriteBadge,
+            showGameLabel: gridShowGameLabel && groupMode != .game,
             subtitleFields: gridSubtitleFields,
             dateFormat: dateFormat
         )
@@ -757,6 +809,8 @@ public struct ClipLibraryView: View {
     private func hasUnsavedChanges(for row: ClipRow) -> Bool {
         var draft = state.metadataDraft
         draft.isFavorite = row.userMetadata.isFavorite
+        draft.gameName = row.userMetadata.gameName
+        draft.gameBundleID = row.userMetadata.gameBundleID
         let metadataChanged = draft != row.userMetadata
         let trimmedRename = state.renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         let renameChanged = !windowState.isProtected(row.info.fileURL)
@@ -768,6 +822,8 @@ public struct ClipLibraryView: View {
     private func saveChanges(for row: ClipRow) {
         var metadata = state.metadataDraft
         metadata.isFavorite = row.userMetadata.isFavorite
+        metadata.gameName = row.userMetadata.gameName
+        metadata.gameBundleID = row.userMetadata.gameBundleID
         state.metadataDraft = metadata
 
         let trimmedRename = state.renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -825,6 +881,129 @@ public struct ClipLibraryView: View {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .uniquedCaseInsensitive()
+    }
+
+    @ViewBuilder
+    func setGameMenuContent(for targets: [ClipRow]) -> some View {
+        let libraryGames = model.availableGames
+        if !libraryGames.isEmpty {
+            Section(String(localized: "Games in Library", bundle: .localization)) {
+                ForEach(libraryGames, id: \.name) { game in
+                    let isCurrent = !targets.isEmpty && targets.allSatisfy {
+                        $0.gameLabel?.caseInsensitiveCompare(game.name) == .orderedSame
+                    }
+                    Button {
+                        model.setGame(name: game.name, bundleID: game.bundleID, for: targets)
+                        syncDraftFromSelection()
+                    } label: {
+                        if isCurrent {
+                            Label(game.name, systemImage: "checkmark")
+                        } else {
+                            Text(game.name)
+                        }
+                    }
+                }
+            }
+        }
+
+        let runningApps = runningAppsForGameMenu()
+        if !runningApps.isEmpty {
+            let manualIDs = Set(Defaults[.autoRecordGameBundleIDs])
+            let excludedIDs = Set(Defaults[.autoRecordExcludedBundleIDs])
+            Section(String(localized: "Running Apps", bundle: .localization)) {
+                ForEach(runningApps) { app in
+                    let recognized = GameAppClassifier.isGame(
+                        bundleIdentifier: app.bundleID,
+                        category: app.category,
+                        manualBundleIDs: manualIDs,
+                        excludedBundleIDs: excludedIDs
+                    )
+                    if recognized {
+                        Button(app.name) {
+                            model.setGame(name: app.name, bundleID: app.bundleID, for: targets)
+                            syncDraftFromSelection()
+                        }
+                    } else {
+                        Menu(app.name) {
+                            Button(
+                                targets.count == 1
+                                    ? String(localized: "Just This Clip", bundle: .localization)
+                                    : String(localized: "Just These Clips", bundle: .localization)
+                            ) {
+                                model.setGame(name: app.name, bundleID: app.bundleID, for: targets)
+                                syncDraftFromSelection()
+                            }
+                            Button(String(localized: "Set & Always Detect as Game", bundle: .localization)) {
+                                if !Defaults[.autoRecordGameBundleIDs].contains(app.bundleID) {
+                                    Defaults[.autoRecordGameBundleIDs].append(app.bundleID)
+                                }
+                                Defaults[.autoRecordExcludedBundleIDs].removeAll { $0 == app.bundleID }
+                                model.setGame(name: app.name, bundleID: app.bundleID, for: targets)
+                                syncDraftFromSelection()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Divider()
+
+        Button(String(localized: "Custom Game Name…", bundle: .localization)) {
+            state.customGameDraft = targets.count == 1 ? (targets[0].gameLabel ?? "") : ""
+            state.customGameTargets = targets
+        }
+
+        if targets.contains(where: { $0.gameLabel != nil }) {
+            Divider()
+            Button(String(localized: "Clear Game", bundle: .localization), role: .destructive) {
+                model.setGame(name: nil, bundleID: nil, for: targets)
+                syncDraftFromSelection()
+            }
+        }
+    }
+
+    private struct RunningGameMenuOption: Identifiable {
+        let bundleID: String
+        let name: String
+        let category: String?
+        var id: String { bundleID }
+    }
+
+    private func runningAppsForGameMenu() -> [RunningGameMenuOption] {
+        let ownID = Bundle.main.bundleIdentifier
+        var seen = Set<String>()
+        return NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular }
+            .compactMap { app -> RunningGameMenuOption? in
+                guard let bundleID = app.bundleIdentifier,
+                      bundleID != ownID,
+                      !GameAppClassifier.defaultIgnoredSystemBundleIDs.contains(bundleID),
+                      seen.insert(bundleID).inserted else {
+                    return nil
+                }
+                let category = app.bundleURL.flatMap {
+                    Bundle(url: $0)?.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String
+                }
+                return RunningGameMenuOption(
+                    bundleID: bundleID,
+                    name: app.localizedName ?? bundleID,
+                    category: category
+                )
+            }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private var customGameAlertBinding: Binding<Bool> {
+        Binding(
+            get: { state.customGameTargets != nil },
+            set: { isPresented in
+                if !isPresented {
+                    state.customGameTargets = nil
+                    state.customGameDraft = ""
+                }
+            }
+        )
     }
 
     private var deleteAlertBinding: Binding<Bool> {

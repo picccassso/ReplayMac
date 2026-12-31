@@ -125,7 +125,13 @@ extension ClipLibraryView {
                     .foregroundStyle(AppTheme.textSecondary)
                     .frame(width: 12)
 
-                if let icon = section.systemImage {
+                if let icon = ClipGameIconCache.icon(forBundleID: section.gameBundleID) {
+                    Image(nsImage: icon)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 14, height: 14)
+                        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                } else if let icon = section.systemImage {
                     Image(systemName: icon)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(section.id == "fav:yes" ? .yellow : AppTheme.accent)
@@ -179,7 +185,8 @@ extension ClipLibraryView {
                 editInfo: { editInfo(for: row) },
                 copyFile: { copyFile(row.info.fileURL) },
                 delete: { requestDelete([row]) }
-            )
+            ),
+            makeSetGameMenu: { AnyView(setGameMenuContent(for: [row])) }
         )
         .id(item.id)
         .onTapGesture { handleGridClick(on: item, in: expandedItems) }

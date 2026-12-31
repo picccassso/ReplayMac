@@ -45,13 +45,21 @@ struct ClipRow: Identifiable {
             ? fileNameWithoutExtension
             : userMetadata.displayName
     }
+    var gameLabel: String? {
+        userMetadata.normalizedGameName
+    }
     var tagsLabel: String {
         userMetadata.tags.isEmpty
             ? String(localized: "No tags", bundle: .localization)
             : userMetadata.tags.joined(separator: ", ")
     }
     var searchText: String {
-        ([displayTitle, fileName, userMetadata.notes] + userMetadata.tags).joined(separator: " ")
+        var parts = [displayTitle, fileName, userMetadata.notes]
+        if let game = userMetadata.normalizedGameName {
+            parts.append(game)
+        }
+        parts.append(contentsOf: userMetadata.tags)
+        return parts.joined(separator: " ")
     }
 }
 
@@ -284,6 +292,22 @@ final class ClipLibraryViewModel: ObservableObject {
         persistMetadata()
     }
 
+    func setGame(name: String?, bundleID: String?, for targetRows: [ClipRow]) {
+        let cleanName = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = (cleanName?.isEmpty == false) ? cleanName : nil
+        let resolvedBundleID: String? = resolvedName != nil
+            ? (bundleID?.isEmpty == false ? bundleID : nil)
+            : nil
+
+        for row in targetRows {
+            var metadata = row.userMetadata
+            metadata.gameName = resolvedName
+            metadata.gameBundleID = resolvedBundleID
+            applyMetadataInPlace(metadata, for: row)
+        }
+        persistMetadata()
+    }
+
     /// Updates a clip's metadata in the cache and live rows without writing to
     /// disk, so batch operations can persist once at the end.
     private func applyMetadataInPlace(_ metadata: ClipUserMetadata, for row: ClipRow) {
@@ -367,6 +391,26 @@ final class ClipLibraryViewModel: ObservableObject {
 
         persistMetadata()
         await reload()
+    }
+
+    var availableGames: [(name: String, bundleID: String?)] {
+        var displayByKey: [String: String] = [:]
+        var bundleIDByKey: [String: String] = [:]
+        for row in rows {
+            guard let gameName = row.userMetadata.normalizedGameName else { continue }
+            let key = gameName.lowercased()
+            if displayByKey[key] == nil {
+                displayByKey[key] = gameName
+            }
+            if bundleIDByKey[key] == nil,
+               let bundleID = row.userMetadata.gameBundleID,
+               !bundleID.isEmpty {
+                bundleIDByKey[key] = bundleID
+            }
+        }
+        return displayByKey
+            .map { (name: $0.value, bundleID: bundleIDByKey[$0.key]) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     var availableTags: [String] {

@@ -9,6 +9,7 @@ struct ClipLibraryViewOptionsPopover: View {
     @Default(.clipLibraryGridShowTagBadges) private var showTagBadges
     @Default(.clipLibraryGridShowDurationBadge) private var showDurationBadge
     @Default(.clipLibraryGridShowFavoriteBadge) private var showFavoriteBadge
+    @Default(.clipLibraryGridShowGameLabel) private var showGameLabel
     @Default(.clipLibraryGridSubtitleFields) private var gridSubtitleFields
     @Default(.clipLibraryTableDensity) private var tableDensity
     @Default(.clipLibraryVisibleColumns) private var visibleColumns
@@ -81,6 +82,7 @@ struct ClipLibraryViewOptionsPopover: View {
                 Toggle(String(localized: "Tags", bundle: .localization), isOn: $showTagBadges)
                 Toggle(String(localized: "Duration", bundle: .localization), isOn: $showDurationBadge)
                 Toggle(String(localized: "Favorite star", bundle: .localization), isOn: $showFavoriteBadge)
+                Toggle(String(localized: "Game", bundle: .localization), isOn: $showGameLabel)
             }
             .toggleStyle(.checkbox)
             .font(.system(size: 12, design: .rounded))

@@ -63,6 +63,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let hotkeyManager = HotkeyManager()
     let clipThumbnailController = ClipThumbnailPanelController()
     let gameActivityMonitor = GameActivityMonitor()
+    let clipAttributionTracker = ClipAttributionTracker()
 
     /// True while the current recording was started automatically because a game
     /// is running. Ensures the game watcher only stops recordings it started,
@@ -319,6 +320,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         setupSettingsObservations()
         setupGameAutoRecord()
+        clipAttributionTracker.start()
         syncMemoryCapsToSettings()
         configureCompanionServer()
 
@@ -370,6 +372,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        clipAttributionTracker.stop()
         companionServer.stop()
         monitoringTask?.cancel()
         settingsReconcileTask?.cancel()

@@ -171,10 +171,11 @@ extension AppDelegate {
                 return nil
             }
 
+            let gameBinding = resolveClipGameBinding(forDuration: recordedSeconds)
             let savedURL = try await sessionRecorder.saveEntireRecording(
                 outputDirectory: outputDirectory,
                 mergeAudioTracks: AppSettings.mergeAudioTracks,
-                baseName: resolvedClipBaseName()
+                baseName: resolvedClipBaseName(gameName: gameBinding?.gameName)
             )
             await sessionRecorder.configure(
                 enabled: false,
@@ -183,6 +184,7 @@ extension AppDelegate {
                 storage: .session
             )
 
+            persistGameBinding(gameBinding, for: [savedURL], in: outputDirectory)
             menuBarState.finishSaving(success: true)
             statusItemController.setLastClip(savedURL)
             mainWindowState.recordSavedClips([savedURL], kind: .session)

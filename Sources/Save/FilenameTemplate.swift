@@ -23,6 +23,7 @@ public enum FilenameTemplate {
     public static var tokens: [(token: String, description: String)] {
         [
             ("{app}", String(localized: "Foreground app name", bundle: .localization)),
+            ("{game}", String(localized: "Detected game name", bundle: .localization)),
             ("{date}", String(localized: "Date, in the format chosen below", bundle: .localization)),
             ("{time}", String(localized: "Time, in the format chosen below", bundle: .localization))
         ]
@@ -56,6 +57,7 @@ public enum FilenameTemplate {
     public static func resolve(
         template: String,
         appName: String?,
+        gameName: String? = nil,
         dateFormat: String = defaultDateFormat,
         timeFormat: String = defaultTimeFormat,
         date: Date = Date()
@@ -65,6 +67,7 @@ public enum FilenameTemplate {
 
         var result = template
         result = result.replacingOccurrences(of: "{app}", with: appName ?? "")
+        result = result.replacingOccurrences(of: "{game}", with: gameName ?? "")
         result = result.replacingOccurrences(of: "{date}", with: dateString)
         result = result.replacingOccurrences(of: "{time}", with: timeString)
 

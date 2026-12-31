@@ -26,6 +26,7 @@ enum ClipLibraryLayout: String, CaseIterable, Identifiable, Codable, Sendable, D
 enum ClipGroupMode: String, CaseIterable, Identifiable, Codable, Sendable, Defaults.Serializable {
     case none
     case date
+    case game
     case favorites
     case tag
 
@@ -35,6 +36,7 @@ enum ClipGroupMode: String, CaseIterable, Identifiable, Codable, Sendable, Defau
         switch self {
         case .none: return String(localized: "None", bundle: .localization)
         case .date: return String(localized: "Date", bundle: .localization)
+        case .game: return String(localized: "Game", bundle: .localization)
         case .favorites: return String(localized: "Favorites", bundle: .localization)
         case .tag: return String(localized: "Tag", bundle: .localization)
         }
@@ -44,6 +46,7 @@ enum ClipGroupMode: String, CaseIterable, Identifiable, Codable, Sendable, Defau
         switch self {
         case .none: return "rectangle.stack"
         case .date: return "calendar"
+        case .game: return "gamecontroller"
         case .favorites: return "star"
         case .tag: return "tag"
         }
@@ -185,6 +188,7 @@ enum ClipTableDensity: String, CaseIterable, Identifiable, Codable, Sendable, De
 
 enum ClipTableColumn: String, CaseIterable, Identifiable, Codable, Sendable, Defaults.Serializable {
     case favorite
+    case game
     case tags
     case duration
     case size
@@ -197,6 +201,7 @@ enum ClipTableColumn: String, CaseIterable, Identifiable, Codable, Sendable, Def
     var title: String {
         switch self {
         case .favorite: return String(localized: "Favorite Star", bundle: .localization)
+        case .game: return String(localized: "Game", bundle: .localization)
         case .tags: return String(localized: "Tags", bundle: .localization)
         case .duration: return String(localized: "Duration", bundle: .localization)
         case .size: return String(localized: "Size", bundle: .localization)
@@ -207,7 +212,7 @@ enum ClipTableColumn: String, CaseIterable, Identifiable, Codable, Sendable, Def
     }
 
     static let defaultVisible: Set<ClipTableColumn> = [
-        .favorite, .tags, .duration, .size, .created
+        .favorite, .game, .tags, .duration, .size, .created
     ]
 }
 
@@ -235,6 +240,7 @@ struct ClipGridDisplayOptions: Equatable, Sendable {
     var showTagBadges: Bool
     var showDurationBadge: Bool
     var showFavoriteBadge: Bool
+    var showGameLabel: Bool
     var subtitleFields: Set<ClipGridSubtitleField>
     var dateFormat: ClipDateFormatStyle
 
@@ -242,6 +248,7 @@ struct ClipGridDisplayOptions: Equatable, Sendable {
         showTagBadges: true,
         showDurationBadge: true,
         showFavoriteBadge: true,
+        showGameLabel: true,
         subtitleFields: ClipGridSubtitleField.defaultFields,
         dateFormat: .medium
     )
@@ -255,6 +262,7 @@ struct ClipLibraryQueryOptions: Equatable, Sendable {
     var favoritesOnly: Bool = false
     var dateFilter: ClipDateFilter = .all
     var selectedTags: [String] = []
+    var selectedGames: [String] = []
     var searchText: String = ""
 }
 
@@ -278,7 +286,8 @@ enum ClipLibraryViewOptions {
             .clipLibraryGridSubtitleFields,
             .clipLibraryGridShowTagBadges,
             .clipLibraryGridShowDurationBadge,
-            .clipLibraryGridShowFavoriteBadge
+            .clipLibraryGridShowFavoriteBadge,
+            .clipLibraryGridShowGameLabel
         )
     }
 
@@ -286,7 +295,8 @@ enum ClipLibraryViewOptions {
         Defaults.reset(
             .clipLibraryFavoritesOnly,
             .clipLibraryDateFilter,
-            .clipLibrarySelectedTags
+            .clipLibrarySelectedTags,
+            .clipLibrarySelectedGames
         )
     }
 }
@@ -302,6 +312,7 @@ extension Defaults.Keys {
     static let clipLibraryFavoritesOnly = Key<Bool>("clipLibraryFavoritesOnly", default: false)
     static let clipLibraryDateFilter = Key<ClipDateFilter>("clipLibraryDateFilter", default: .all)
     static let clipLibrarySelectedTags = Key<[String]>("clipLibrarySelectedTags", default: [])
+    static let clipLibrarySelectedGames = Key<[String]>("clipLibrarySelectedGames", default: [])
     static let clipLibraryDateFormat = Key<ClipDateFormatStyle>("clipLibraryDateFormat", default: .medium)
     static let clipLibraryTableDensity = Key<ClipTableDensity>("clipLibraryTableDensity", default: .comfortable)
     static let clipLibraryVisibleColumns = Key<Set<ClipTableColumn>>(
@@ -315,4 +326,5 @@ extension Defaults.Keys {
     static let clipLibraryGridShowTagBadges = Key<Bool>("clipLibraryGridShowTagBadges", default: true)
     static let clipLibraryGridShowDurationBadge = Key<Bool>("clipLibraryGridShowDurationBadge", default: true)
     static let clipLibraryGridShowFavoriteBadge = Key<Bool>("clipLibraryGridShowFavoriteBadge", default: true)
+    static let clipLibraryGridShowGameLabel = Key<Bool>("clipLibraryGridShowGameLabel", default: true)
 }

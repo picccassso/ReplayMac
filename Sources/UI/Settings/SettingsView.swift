@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Capture
 import Defaults
 
 public struct SettingsView: View {
@@ -11,6 +12,7 @@ public struct SettingsView: View {
     @Default(.mainWindowStartPage) var mainWindowStartPage
     @Default(.autoStartRecordingOnLaunch) var autoStartRecordingOnLaunch
     @Default(.resumeRecordingAfterWake) var resumeRecordingAfterWake
+    @Default(.clipGameBindingMode) var clipGameBindingMode
     @Default(.autoRecordGamesEnabled) var autoRecordGamesEnabled
     @Default(.autoRecordStopWhenGameCloses) var autoRecordStopWhenGameCloses
     @Default(.autoRecordGameBundleIDs) var autoRecordGameBundleIDs
@@ -100,6 +102,7 @@ public struct SettingsView: View {
     @State var isApplyingQualityPreset = false
     @State var qualityPresetGuardGeneration = 0
     @State var isPerformanceExpanded = false
+    @State var isGameListsExpanded = false
     @Binding var isPresentingCustomiser: Bool
     @Binding var isPresentingManageProfiles: Bool
     @State private var lastNonModalTab: SettingsTab = .general

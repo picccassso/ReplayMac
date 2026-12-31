@@ -62,6 +62,36 @@ extension ClipLibraryView {
             }
             .width(min: 200, ideal: 250)
 
+            if visibleColumns.contains(.game) {
+                TableColumn(String(localized: "Game", bundle: .localization)) { item in
+                    let row = item.row
+                    if let gameName = row.gameLabel {
+                        HStack(spacing: 5) {
+                            if let icon = ClipGameIconCache.icon(forBundleID: row.userMetadata.gameBundleID) {
+                                Image(nsImage: icon)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 13, height: 13)
+                                    .clipShape(RoundedRectangle(cornerRadius: 2.5, style: .continuous))
+                            } else {
+                                Image(systemName: "gamecontroller.fill")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(AppTheme.accent)
+                            }
+                            Text(gameName)
+                                .lineLimit(1)
+                                .font(.system(size: density.cellFontSize, weight: .medium, design: .rounded))
+                                .foregroundStyle(AppTheme.textPrimary)
+                        }
+                    } else {
+                        Text("—")
+                            .font(.system(size: density.cellFontSize, weight: .medium, design: .rounded))
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                }
+                .width(min: 84, ideal: 130)
+            }
+
             if visibleColumns.contains(.tags) {
                 TableColumn(String(localized: "Tags", bundle: .localization)) { item in
                     let row = item.row
@@ -146,6 +176,11 @@ extension ClipLibraryView {
 
                     Menu {
                         Button(String(localized: "Edit Info…", bundle: .localization), systemImage: "info.circle") { editInfo(for: row) }
+                        Menu {
+                            setGameMenuContent(for: [row])
+                        } label: {
+                            Label(String(localized: "Set Game…", bundle: .localization), systemImage: "gamecontroller")
+                        }
                         Button(String(localized: "Copy File", bundle: .localization), systemImage: "doc.on.doc") { copyFile(row.info.fileURL) }
                         Button(String(localized: "Show in Finder", bundle: .localization), systemImage: "folder") {
                             NSWorkspace.shared.activateFileViewerSelecting([row.info.fileURL])
@@ -203,7 +238,13 @@ extension ClipLibraryView {
             : String(localized: "\(section.clipCount) clips", bundle: .localization)
         let sizeLabel = ByteCountFormatter.string(fromByteCount: section.totalBytes, countStyle: .file)
         return HStack(spacing: 6) {
-            if let icon = section.systemImage {
+            if let icon = ClipGameIconCache.icon(forBundleID: section.gameBundleID) {
+                Image(nsImage: icon)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 14, height: 14)
+                    .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+            } else if let icon = section.systemImage {
                 Image(systemName: icon)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(section.id == "fav:yes" ? .yellow : AppTheme.accent)

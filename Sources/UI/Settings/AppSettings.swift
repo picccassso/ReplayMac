@@ -7,6 +7,8 @@ import Localization
 import os
 import Save
 
+extension ClipGameBindingMode: Defaults.Serializable {}
+
 public enum VideoCodec: String, CaseIterable, Identifiable {
     case hevc
     case h264
@@ -257,6 +259,7 @@ public enum AppSettings {
 
     public static var autoStartRecordingOnLaunch: Bool { Defaults[.autoStartRecordingOnLaunch] }
     public static var resumeRecordingAfterWake: Bool { Defaults[.resumeRecordingAfterWake] }
+    public static var clipGameBindingMode: ClipGameBindingMode { Defaults[.clipGameBindingMode] }
     public static var autoRecordGamesEnabled: Bool {
         isFeatureEnabled(.autoRecordGames) && Defaults[.autoRecordGamesEnabled]
     }
@@ -1125,6 +1128,7 @@ public extension Defaults.Keys {
     static let mainWindowStartPage = Key<String>(MainWindowState.startPageKey, default: MainWindowStartPage.home.rawValue)
     static let autoStartRecordingOnLaunch = Key<Bool>("autoStartRecordingOnLaunch", default: true)
     static let resumeRecordingAfterWake = Key<Bool>("resumeRecordingAfterWake", default: true)
+    static let clipGameBindingMode = Key<ClipGameBindingMode>("clipGameBindingMode", default: .gamesOnly)
     static let autoRecordGamesEnabled = Key<Bool>("autoRecordGamesEnabled", default: false)
     static let autoRecordStopWhenGameCloses = Key<Bool>("autoRecordStopWhenGameCloses", default: true)
     static let autoRecordGameBundleIDs = Key<[String]>("autoRecordGameBundleIDs", default: [])

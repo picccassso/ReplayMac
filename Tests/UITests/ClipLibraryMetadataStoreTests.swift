@@ -57,4 +57,64 @@ final class ClipLibraryMetadataStoreTests: XCTestCase {
         )
         XCTAssertFalse(FileManager.default.fileExists(atPath: backupURL.path))
     }
+
+    func testLegacyMetadataWithoutGameFieldsDecodesCleanly() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let legacyJSON = """
+        {
+          "/tmp/legacy.mp4": {
+            "displayName": "Old Clip",
+            "isFavorite": true,
+            "tags": ["clutch"],
+            "notes": "Saved before game binding"
+          }
+        }
+        """
+        let metadataURL = ClipLibraryMetadataStore.metadataURL(in: directory)
+        try Data(legacyJSON.utf8).write(to: metadataURL)
+
+        let loaded = ClipLibraryMetadataStore.load(in: directory)
+        XCTAssertEqual(
+            loaded["/tmp/legacy.mp4"],
+            ClipUserMetadata(
+                displayName: "Old Clip",
+                isFavorite: true,
+                tags: ["clutch"],
+                notes: "Saved before game binding",
+                gameName: nil,
+                gameBundleID: nil
+            )
+        )
+        let backupURL = ClipLibraryMetadataStore.unreadableBackupURL(for: metadataURL)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backupURL.path))
+    }
+
+    func testGameMetadataRoundTripsThroughSaveAndLoad() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let metadata = [
+            "/tmp/bg3.mp4": ClipUserMetadata(
+                displayName: "Boss Fight",
+                isFavorite: false,
+                tags: ["rpg"],
+                notes: "Honor mode",
+                gameName: "Baldur's Gate 3",
+                gameBundleID: "com.larian.bg3"
+            ),
+            "/tmp/gfn.mp4": ClipUserMetadata(
+                gameName: "Cyberpunk 2077",
+                gameBundleID: nil
+            )
+        ]
+
+        ClipLibraryMetadataStore.save(metadata, in: directory)
+        XCTAssertEqual(ClipLibraryMetadataStore.load(in: directory), metadata)
+    }
 }

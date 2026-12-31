@@ -28,6 +28,7 @@ struct ClipGridCard: View {
     let thumbnailWidth: CGFloat
     var displayOptions: ClipGridDisplayOptions = .default
     let actions: ClipGridCardActions
+    var makeSetGameMenu: (() -> AnyView)? = nil
 
     @StateObject private var skimmer = ClipSkimmer()
     @State private var isHovering = false
@@ -183,6 +184,13 @@ struct ClipGridCard: View {
 
             Menu {
                 Button(String(localized: "Edit Info…", bundle: .localization), systemImage: "info.circle", action: actions.editInfo)
+                if let makeSetGameMenu {
+                    Menu {
+                        makeSetGameMenu()
+                    } label: {
+                        Label(String(localized: "Set Game…", bundle: .localization), systemImage: "gamecontroller")
+                    }
+                }
                 Button(String(localized: "Copy File", bundle: .localization), systemImage: "doc.on.doc", action: actions.copyFile)
                 Button(String(localized: "Show in Finder", bundle: .localization), systemImage: "folder") {
                     NSWorkspace.shared.activateFileViewerSelecting([row.info.fileURL])
@@ -241,6 +249,25 @@ struct ClipGridCard: View {
                 .foregroundStyle(AppTheme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
+            if displayOptions.showGameLabel, let gameName = row.gameLabel {
+                HStack(spacing: 4) {
+                    if let icon = ClipGameIconCache.icon(forBundleID: row.userMetadata.gameBundleID) {
+                        Image(nsImage: icon)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 11, height: 11)
+                            .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+                    } else {
+                        Image(systemName: "gamecontroller.fill")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(AppTheme.accent)
+                    }
+                    Text(gameName)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .lineLimit(1)
+                }
+            }
             if !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.system(size: 11, weight: .medium, design: .rounded))

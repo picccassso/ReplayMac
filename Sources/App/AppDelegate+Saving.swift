@@ -95,7 +95,8 @@ extension AppDelegate {
         do {
             clipSaveLogger.info("Saving clip to output directory: \(outputDirectory.path(percentEncoded: false))")
 
-            let baseName = resolvedClipBaseName()
+            let gameBinding = resolveClipGameBinding(forDuration: lastSeconds)
+            let baseName = resolvedClipBaseName(gameName: gameBinding?.gameName)
             let finalURLs: [URL]
             if isSeparateDualSaveMode {
                 finalURLs = try await clipSaver.saveDualDisplayClips(
@@ -114,6 +115,7 @@ extension AppDelegate {
                 finalURLs = [savedURL]
             }
 
+            persistGameBinding(gameBinding, for: finalURLs, in: outputDirectory)
             menuBarState.finishSaving(success: true)
             statusItemController.setLastClip(finalURLs.first)
             mainWindowState.recordSavedClips(finalURLs, kind: .replay)
@@ -190,13 +192,15 @@ extension AppDelegate {
         broadcastCompanionSnapshot()
 
         do {
+            let gameBinding = resolveClipGameBinding(forDuration: lastSeconds)
             let savedURL = try await longBufferRecorder.saveClip(
                 lastSeconds: lastSeconds,
                 outputDirectory: outputDirectory,
                 mergeAudioTracks: AppSettings.mergeAudioTracks,
-                baseName: resolvedClipBaseName()
+                baseName: resolvedClipBaseName(gameName: gameBinding?.gameName)
             )
 
+            persistGameBinding(gameBinding, for: [savedURL], in: outputDirectory)
             menuBarState.finishSaving(success: true)
             statusItemController.setLastClip(savedURL)
             mainWindowState.recordSavedClips([savedURL], kind: .extendedReplay)
@@ -248,12 +252,45 @@ extension AppDelegate {
         )
     }
 
+    func resolveClipGameBinding(forDuration duration: TimeInterval) -> ClipGameBinding? {
+        let capturedAppBundleID: String?
+        switch AppSettings.videoCaptureFilterModeEnum {
+        case .selectedApp:
+            capturedAppBundleID = AppSettings.selectedVideoAppBundleID.isEmpty
+                ? nil
+                : AppSettings.selectedVideoAppBundleID
+        case .activeApp:
+            capturedAppBundleID = lastFrontmostRegularApp?.bundleIdentifier
+        case .fullDisplay, .hideOverlays:
+            capturedAppBundleID = nil
+        }
+        return clipAttributionTracker.resolveBinding(
+            forDuration: duration,
+            capturedAppBundleID: capturedAppBundleID
+        )
+    }
+
+    func persistGameBinding(_ binding: ClipGameBinding?, for urls: [URL], in directory: URL) {
+        guard let binding, !urls.isEmpty else { return }
+        var metadataByPath = ClipLibraryMetadataStore.load(in: directory)
+        for url in urls {
+            let key = ClipLibraryMetadataStore.key(for: url)
+            var metadata = metadataByPath[key] ?? .empty
+            metadata.gameName = binding.gameName
+            metadata.gameBundleID = binding.bundleIdentifier
+            metadataByPath[key] = metadata
+        }
+        ClipLibraryMetadataStore.save(metadataByPath, in: directory)
+        NotificationCenter.default.post(name: .replayCapLibraryShouldReload, object: nil)
+    }
+
     /// Resolves the configured file-name template using the app that was
     /// frontmost when the save was triggered (typically the game being clipped).
-    func resolvedClipBaseName() -> String {
+    func resolvedClipBaseName(gameName: String? = nil) -> String {
         FilenameTemplate.resolve(
             template: AppSettings.clipFilenameTemplate,
             appName: currentForegroundAppName(),
+            gameName: gameName,
             dateFormat: AppSettings.clipDateFormat,
             timeFormat: AppSettings.clipTimeFormat
         )
@@ -325,7 +362,8 @@ extension AppDelegate {
         defer { isScreenshotInProgress = false }
 
         let targetDisplayID = displayIDUnderCursor()
-        let baseName = resolvedClipBaseName()
+        let gameBinding = resolveClipGameBinding(forDuration: 15)
+        let baseName = resolvedClipBaseName(gameName: gameBinding?.gameName)
         let showsCursor = AppSettings.showCursorInRecording
 
         if delayMilliseconds > 0 {

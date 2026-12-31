@@ -397,6 +397,28 @@
         }
       }
     },
+    "%lld custom" : {
+      "comment" : "Summary count of custom included games in Settings -> Games",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个自定义"
+          }
+        }
+      }
+    },
+    "%lld excluded" : {
+      "comment" : "Summary count of excluded applications in Settings -> Games",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个已排除"
+          }
+        }
+      }
+    },
     "%lld matching · %@" : {
       "comment" : "Library summary header showing count and total size of clips matching active filters or search.",
       "localizations" : {
@@ -1189,6 +1211,17 @@
         }
       }
     },
+    "Applied to new clips. \"{app}\" uses the frontmost app when saved, and \"{game}\" uses the detected game name." : {
+      "comment" : "Footer explaining {app} and {game} filename tokens in Settings -> General",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用于新剪辑。“{app}”使用保存时的前台应用名称，“{game}”使用检测到的游戏名称。"
+          }
+        }
+      }
+    },
     "Applies per display file" : {
       "comment" : "Note under bitrate slider when saving dual displays as separate files",
       "localizations" : {
@@ -1251,6 +1284,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "写入器失败：%@"
+          }
+        }
+      }
+    },
+    "Assign or clear game" : {
+      "comment" : "Tooltip on Game menu button in Clip Library Info drawer",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指定或清除游戏"
           }
         }
       }
@@ -1515,6 +1559,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“均衡”模式开箱即提供核心功能，你也可以选择“简洁”或“完整”模式，后续随时可以更改或自定义。"
+          }
+        }
+      }
+    },
+    "Bind clips to game" : {
+      "comment" : "Settings -> Games picker label for automatic clip game binding mode",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将剪辑绑定到游戏"
+          }
+        }
+      }
+    },
+    "Binds clips to detected games (including GeForce NOW) and ignores browsers, chat, and utility apps." : {
+      "comment" : "Description for Games only clip binding mode",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将剪辑绑定到检测到的游戏（包括 GeForce NOW），并忽略浏览器、聊天和实用工具应用。"
           }
         }
       }
@@ -2355,6 +2421,28 @@
         }
       }
     },
+    "Clear Game" : {
+      "comment" : "Menu action to clear bound game from selected clip(s)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除游戏"
+          }
+        }
+      }
+    },
+    "Clear Selected Games" : {
+      "comment" : "Clip Library Filter menu button to clear game filters",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除所选游戏"
+          }
+        }
+      }
+    },
     "Clear Selected Tags" : {
       "comment" : "Tags submenu button to clear tag filters.",
       "localizations" : {
@@ -2505,6 +2593,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你保存的片段和截屏会显示在这里，直到退出 %@。"
+          }
+        }
+      }
+    },
+    "Clips are not bound automatically. You can still assign games manually in the Clip Library." : {
+      "comment" : "Description for Off clip binding mode",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不自动绑定剪辑。你仍可在剪辑库中手动指定游戏。"
           }
         }
       }
@@ -3356,6 +3455,17 @@
         }
       }
     },
+    "Custom Game Name…" : {
+      "comment" : "Menu action in Set Game menu to enter a custom game title",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义游戏名称…"
+          }
+        }
+      }
+    },
     "Custom atmospheres, accent colours, dual-tone styles, and surfaces." : {
       "comment" : "Description for Appearance & Themes feature module",
       "localizations" : {
@@ -3693,6 +3803,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拒绝"
+          }
+        }
+      }
+    },
+    "Detected game name" : {
+      "comment" : "Description of the {game} filename template token",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检测到的游戏名称"
           }
         }
       }
@@ -4078,6 +4199,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "结束"
+          }
+        }
+      }
+    },
+    "Enter a game name to assign to the selected clip(s)." : {
+      "comment" : "Message for custom game name alert in Clip Library",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入要指定给所选剪辑的游戏名称。"
           }
         }
       }
@@ -4852,6 +4984,17 @@
         }
       }
     },
+    "Game" : {
+      "comment" : "Group by / table column / filter menu / batch action label for clip game binding",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游戏"
+          }
+        }
+      }
+    },
     "Game and app sound is included in clips." : {
       "comment" : "Onboarding capture step subtitle under Record system audio toggle.",
       "localizations" : {
@@ -4863,6 +5006,17 @@
         }
       }
     },
+    "Game name" : {
+      "comment" : "Text field placeholder for custom game name alert",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游戏名称"
+          }
+        }
+      }
+    },
     "Games" : {
       "comment" : "Section header in Settings → General",
       "localizations" : {
@@ -4870,6 +5024,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "游戏"
+          }
+        }
+      }
+    },
+    "Games & apps" : {
+      "comment" : "Clip binding mode option that prefers games and falls back to apps",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游戏与应用"
+          }
+        }
+      }
+    },
+    "Games in Library" : {
+      "comment" : "Section header in Set Game menu for existing library games",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剪辑库中的游戏"
+          }
+        }
+      }
+    },
+    "Games only" : {
+      "comment" : "Clip binding mode option that only binds detected games",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅游戏"
           }
         }
       }
@@ -5365,6 +5552,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始时间无效。请输入秒数或冒号分隔的时间。"
+          }
+        }
+      }
+    },
+    "Just These Clips" : {
+      "comment" : "Submenu action to bind a running app to multiple clips without adding it to auto-detect",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅应用于这些剪辑"
+          }
+        }
+      }
+    },
+    "Just This Clip" : {
+      "comment" : "Submenu action to bind a running app to one clip without adding it to auto-detect",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅应用于此剪辑"
           }
         }
       }
@@ -6135,6 +6344,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多片段操作"
+          }
+        }
+      }
+    },
+    "Most games are detected automatically via macOS categorization, known Steam/Mac titles, and GeForce NOW window titles. You can also include unlisted games or exclude launchers and tools." : {
+      "comment" : "Footer for Settings -> Games section",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大多数游戏会通过 macOS 分类、常见 Steam/Mac 游戏列表及 GeForce NOW 窗口标题自动识别。你也可以手动添加未列出的游戏，或排除启动器和工具。"
           }
         }
       }
@@ -7481,6 +7701,17 @@
         }
       }
     },
+    "Prefers detected games, and falls back to the dominant non-excluded app when no game was active." : {
+      "comment" : "Description for Games & apps clip binding mode",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "优先绑定检测到的游戏；无活跃游戏时回退至主要非排除应用。"
+          }
+        }
+      }
+    },
     "Preserves HDR highlights using 10-bit HEVC. For HDR gameplay, enable HDR on your display. Playback appearance depends on the display and player." : {
       "comment" : "Help note under Record in HDR toggle when HDR is supported",
       "localizations" : {
@@ -7730,6 +7961,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "就绪"
+          }
+        }
+      }
+    },
+    "Recognized Games & Exclusions" : {
+      "comment" : "Disclosure group label in Settings -> Games for custom game and exclusion lists",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已识别的游戏与排除项"
           }
         }
       }
@@ -8372,6 +8614,17 @@
         }
       }
     },
+    "Running Apps" : {
+      "comment" : "Section header in Set Game menu for currently running applications",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在运行的应用"
+          }
+        }
+      }
+    },
     "S %@" : {
       "comment" : "Compact menu bar badge text during active session recording. %@ is formatted elapsed duration.",
       "localizations" : {
@@ -8867,6 +9120,17 @@
         }
       }
     },
+    "Search clips, games, tags, notes" : {
+      "comment" : "Clip Library toolbar search prompt",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索剪辑、游戏、标签、备注"
+          }
+        }
+      }
+    },
     "Search clips, tags, notes" : {
       "comment" : "Prompt placeholder for the clip library toolbar search field.",
       "localizations" : {
@@ -9237,6 +9501,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话录制已停止"
+          }
+        }
+      }
+    },
+    "Set & Always Detect as Game" : {
+      "comment" : "Submenu action to bind a running app and permanently add it to Included Games",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指定并始终识别为游戏"
+          }
+        }
+      }
+    },
+    "Set Custom Game Name" : {
+      "comment" : "Title for custom game name alert in Clip Library",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置自定义游戏名称"
+          }
+        }
+      }
+    },
+    "Set Game…" : {
+      "comment" : "Menu title to assign a game to selected clip(s)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置游戏…"
           }
         }
       }

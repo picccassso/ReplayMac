@@ -85,4 +85,32 @@ final class FilenameTemplateTests: XCTestCase {
         XCTAssertEqual(FilenameTemplate.example(for: "dd.MM.yyyy"), "21.07.2026")
         XCTAssertEqual(FilenameTemplate.example(for: "HH.mm.ss"), "14.00.15")
     }
+
+    func testGameTokenIsSubstitutedAndCoexistsWithAppToken() {
+        let gameOnly = FilenameTemplate.resolve(
+            template: "{game}_{date}_{time}",
+            appName: "Google Chrome",
+            gameName: "Cyberpunk 2077",
+            date: referenceDate
+        )
+        XCTAssertEqual(gameOnly, "Cyberpunk 2077_2026-06-22_11-00-21")
+
+        let both = FilenameTemplate.resolve(
+            template: "{game}_{app}_{date}",
+            appName: "Google Chrome",
+            gameName: "Baldur's Gate 3",
+            date: referenceDate
+        )
+        XCTAssertEqual(both, "Baldur's Gate 3_Google Chrome_2026-06-22")
+    }
+
+    func testMissingGameTokenLeavesNoStraySeparators() {
+        let result = FilenameTemplate.resolve(
+            template: "{game}_{date}_{time}",
+            appName: "Google Chrome",
+            gameName: nil,
+            date: referenceDate
+        )
+        XCTAssertEqual(result, "2026-06-22_11-00-21")
+    }
 }

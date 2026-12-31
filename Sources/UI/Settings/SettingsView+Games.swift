@@ -7,25 +7,79 @@ import UniformTypeIdentifiers
 
 extension SettingsView {
     var gamesSection: some View {
-        Section {
-            Toggle(String(localized: "Automatically record while playing games", bundle: .localization), isOn: $autoRecordGamesEnabled)
+        let autoRecordAvailable = AppSettings.isFeatureEnabled(.autoRecordGames)
+        let showsLists = clipGameBindingMode != .off || (autoRecordAvailable && autoRecordGamesEnabled)
 
-            if autoRecordGamesEnabled {
-                gameAutoRecordDisclaimer
+        return Section {
+            Picker(String(localized: "Bind clips to game", bundle: .localization), selection: $clipGameBindingMode) {
+                ForEach(ClipGameBindingMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
 
-                Toggle(String(localized: "Stop recording when the game closes", bundle: .localization), isOn: $autoRecordStopWhenGameCloses)
+            Text(clipGameBindingMode.summary)
+                .font(.caption)
+                .foregroundStyle(AppTheme.textSecondary)
 
-                manualGamesSubSection
+            if autoRecordAvailable {
+                Toggle(String(localized: "Automatically record while playing games", bundle: .localization), isOn: $autoRecordGamesEnabled)
 
-                excludedAppsSubSection
+                if autoRecordGamesEnabled {
+                    gameAutoRecordDisclaimer
+
+                    Toggle(String(localized: "Stop recording when the game closes", bundle: .localization), isOn: $autoRecordStopWhenGameCloses)
+                }
+            }
+
+            if showsLists {
+                DisclosureGroup(isExpanded: $isGameListsExpanded) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        manualGamesSubSection
+                        Divider()
+                        excludedAppsSubSection
+                    }
+                    .padding(.top, 6)
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("Recognized Games & Exclusions", bundle: .localization)
+                            .font(.subheadline.weight(.medium))
+                        Spacer()
+                        if !isGameListsExpanded, let summary = gameListsSummary {
+                            Text(summary)
+                                .font(.caption)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                    }
+                }
+                .onAppear {
+                    if autoRecordAvailable && autoRecordGamesEnabled {
+                        isGameListsExpanded = true
+                    }
+                }
+                .onChange(of: autoRecordGamesEnabled) { _, enabled in
+                    if autoRecordAvailable && enabled {
+                        isGameListsExpanded = true
+                    }
+                }
             }
         } header: {
             Text("Games", bundle: .localization)
         } footer: {
-            Text("Most games are detected automatically via macOS game categorization. You can manually include unlisted games or exclude background launchers and tools.", bundle: .localization)
+            Text("Most games are detected automatically via macOS categorization, known Steam/Mac titles, and GeForce NOW window titles. You can also include unlisted games or exclude launchers and tools.", bundle: .localization)
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
         }
+    }
+
+    private var gameListsSummary: String? {
+        var parts: [String] = []
+        if !autoRecordGameBundleIDs.isEmpty {
+            parts.append(String(localized: "\(autoRecordGameBundleIDs.count) custom", bundle: .localization))
+        }
+        if !autoRecordExcludedBundleIDs.isEmpty {
+            parts.append(String(localized: "\(autoRecordExcludedBundleIDs.count) excluded", bundle: .localization))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// Explains the idle-until-game behaviour so users don't assume the feature

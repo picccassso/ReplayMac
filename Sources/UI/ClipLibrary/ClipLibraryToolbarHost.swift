@@ -17,6 +17,7 @@ struct ClipLibraryToolbarHost: View {
     @Default(.clipLibraryFavoritesOnly) private var favoritesOnly
     @Default(.clipLibraryDateFilter) private var dateFilter
     @Default(.clipLibrarySelectedTags) private var selectedTags
+    @Default(.clipLibrarySelectedGames) private var selectedGames
 
     init(state: ClipLibraryState) {
         self.state = state
@@ -24,7 +25,7 @@ struct ClipLibraryToolbarHost: View {
     }
 
     private var hasActiveFilters: Bool {
-        favoritesOnly || dateFilter != .all || !selectedTags.isEmpty
+        favoritesOnly || dateFilter != .all || !selectedTags.isEmpty || !selectedGames.isEmpty
     }
 
     var body: some View {
@@ -34,7 +35,7 @@ struct ClipLibraryToolbarHost: View {
             .background {
                 refreshShortcutHost
             }
-            .searchable(text: $state.searchText, placement: .toolbar, prompt: String(localized: "Search clips, tags, notes", bundle: .localization))
+            .searchable(text: $state.searchText, placement: .toolbar, prompt: String(localized: "Search clips, games, tags, notes", bundle: .localization))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Picker(String(localized: "View", bundle: .localization), selection: $layout) {
@@ -91,6 +92,21 @@ struct ClipLibraryToolbarHost: View {
                         .pickerStyle(.inline)
 
                         Divider()
+
+                        let availableGames = model.availableGames
+                        if !availableGames.isEmpty || !selectedGames.isEmpty {
+                            Menu(String(localized: "Game", bundle: .localization)) {
+                                ForEach(availableGames, id: \.name) { game in
+                                    Toggle(game.name, isOn: gameBinding(game.name))
+                                }
+                                if !selectedGames.isEmpty {
+                                    Divider()
+                                    Button(String(localized: "Clear Selected Games", bundle: .localization)) {
+                                        selectedGames = []
+                                    }
+                                }
+                            }
+                        }
 
                         Menu(String(localized: "Tags", bundle: .localization)) {
                             let tags = model.availableTags
@@ -188,6 +204,21 @@ struct ClipLibraryToolbarHost: View {
                 guard newMode != sortMode else { return }
                 sortMode = newMode
                 sortDirection = newMode.defaultDirection
+            }
+        )
+    }
+
+    private func gameBinding(_ gameName: String) -> Binding<Bool> {
+        Binding(
+            get: { selectedGames.contains(where: { $0.caseInsensitiveCompare(gameName) == .orderedSame }) },
+            set: { enabled in
+                if enabled {
+                    if !selectedGames.contains(where: { $0.caseInsensitiveCompare(gameName) == .orderedSame }) {
+                        selectedGames.append(gameName)
+                    }
+                } else {
+                    selectedGames.removeAll { $0.caseInsensitiveCompare(gameName) == .orderedSame }
+                }
             }
         )
     }

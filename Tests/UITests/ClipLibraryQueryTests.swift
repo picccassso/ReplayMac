@@ -35,7 +35,9 @@ final class ClipLibraryQueryTests: XCTestCase {
         displayName: String = "",
         isFavorite: Bool = false,
         tags: [String] = [],
-        notes: String = ""
+        notes: String = "",
+        gameName: String? = nil,
+        gameBundleID: String? = nil
     ) -> ClipRow {
         let url = URL(fileURLWithPath: "/tmp/\(name).mp4")
         let info = ClipInfo(
@@ -49,7 +51,9 @@ final class ClipLibraryQueryTests: XCTestCase {
             displayName: displayName,
             isFavorite: isFavorite,
             tags: tags,
-            notes: notes
+            notes: notes,
+            gameName: gameName,
+            gameBundleID: gameBundleID
         )
         return ClipRow(info: info, thumbnail: nil, userMetadata: metadata)
     }
@@ -252,6 +256,7 @@ final class ClipLibraryQueryTests: XCTestCase {
         let prevShowTagBadges = Defaults[.clipLibraryGridShowTagBadges]
         let prevShowDurationBadge = Defaults[.clipLibraryGridShowDurationBadge]
         let prevShowFavoriteBadge = Defaults[.clipLibraryGridShowFavoriteBadge]
+        let prevShowGameLabel = Defaults[.clipLibraryGridShowGameLabel]
         defer {
             Defaults[.clipLibraryGroupMode] = prevGroup
             Defaults[.clipLibrarySortMode] = prevSort
@@ -265,6 +270,7 @@ final class ClipLibraryQueryTests: XCTestCase {
             Defaults[.clipLibraryGridShowTagBadges] = prevShowTagBadges
             Defaults[.clipLibraryGridShowDurationBadge] = prevShowDurationBadge
             Defaults[.clipLibraryGridShowFavoriteBadge] = prevShowFavoriteBadge
+            Defaults[.clipLibraryGridShowGameLabel] = prevShowGameLabel
         }
 
         Defaults[.clipLibraryGroupMode] = .tag
@@ -280,6 +286,7 @@ final class ClipLibraryQueryTests: XCTestCase {
         Defaults[.clipLibraryGridShowTagBadges] = false
         Defaults[.clipLibraryGridShowDurationBadge] = false
         Defaults[.clipLibraryGridShowFavoriteBadge] = false
+        Defaults[.clipLibraryGridShowGameLabel] = false
 
         ClipLibraryViewOptions.resetDisplayOptions()
 
@@ -296,6 +303,56 @@ final class ClipLibraryQueryTests: XCTestCase {
         XCTAssertTrue(Defaults[.clipLibraryGridShowTagBadges])
         XCTAssertTrue(Defaults[.clipLibraryGridShowDurationBadge])
         XCTAssertTrue(Defaults[.clipLibraryGridShowFavoriteBadge])
+        XCTAssertTrue(Defaults[.clipLibraryGridShowGameLabel])
+    }
+
+    func testGameGroupingMergesCaseInsensitivelyAndPlacesOtherClipsLast() {
+        let now = makeDate(year: 2026, month: 11, day: 20)
+        let nativeClip = makeRow(name: "native", date: now, gameName: "Cyberpunk 2077", gameBundleID: "com.cdprojektred.cyberpunk2077")
+        let gfnClip = makeRow(name: "gfn", date: now.addingTimeInterval(-60), gameName: "cyberpunk 2077", gameBundleID: nil)
+        let bg3Clip = makeRow(name: "bg3", date: now.addingTimeInterval(-120), gameName: "Baldur's Gate 3", gameBundleID: "com.larian.bg3")
+        let unboundClip = makeRow(name: "unbound", date: now.addingTimeInterval(-180), gameName: nil)
+
+        let options = ClipLibraryQueryOptions(groupMode: .game, sortMode: .date, sortDirection: .descending)
+        let sections = ClipLibraryQuery.sections(from: [unboundClip, gfnClip, nativeClip, bg3Clip], options: options, now: now, calendar: referenceCalendar)
+
+        XCTAssertEqual(sections.map(\.id), ["game:baldur's gate 3", "game:cyberpunk 2077", "game:__other"])
+        XCTAssertEqual(sections[0].gameBundleID, "com.larian.bg3")
+        XCTAssertEqual(sections[1].clipCount, 2)
+        XCTAssertEqual(sections[1].gameBundleID, "com.cdprojektred.cyberpunk2077")
+        XCTAssertEqual(sections[2].title, String(localized: "Other Clips", bundle: .localization))
+    }
+
+    func testGameFilterAndSearchMatchGameNames() {
+        let now = makeDate(year: 2026, month: 11, day: 20)
+        let cp = makeRow(name: "clip_a", date: now, gameName: "Cyberpunk 2077")
+        let hades = makeRow(name: "clip_b", date: now.addingTimeInterval(-60), gameName: "Hades II")
+        let unbound = makeRow(name: "clip_c", date: now.addingTimeInterval(-120))
+
+        let filterOptions = ClipLibraryQueryOptions(selectedGames: ["cyberpunk 2077"])
+        let filtered = ClipLibraryQuery.filteredAndSortedRows(from: [cp, hades, unbound], options: filterOptions, now: now, calendar: referenceCalendar)
+        XCTAssertEqual(filtered.map(\.fileNameWithoutExtension), ["clip_a"])
+
+        let searchOptions = ClipLibraryQueryOptions(searchText: "hades")
+        let searched = ClipLibraryQuery.filteredAndSortedRows(from: [cp, hades, unbound], options: searchOptions, now: now, calendar: referenceCalendar)
+        XCTAssertEqual(searched.map(\.fileNameWithoutExtension), ["clip_b"])
+    }
+
+    func testResetFiltersClearsSelectedGames() {
+        let prevGames = Defaults[.clipLibrarySelectedGames]
+        let prevTags = Defaults[.clipLibrarySelectedTags]
+        let prevFavorites = Defaults[.clipLibraryFavoritesOnly]
+        let prevDate = Defaults[.clipLibraryDateFilter]
+        defer {
+            Defaults[.clipLibrarySelectedGames] = prevGames
+            Defaults[.clipLibrarySelectedTags] = prevTags
+            Defaults[.clipLibraryFavoritesOnly] = prevFavorites
+            Defaults[.clipLibraryDateFilter] = prevDate
+        }
+
+        Defaults[.clipLibrarySelectedGames] = ["Hades II"]
+        ClipLibraryViewOptions.resetFilters()
+        XCTAssertEqual(Defaults[.clipLibrarySelectedGames], [])
     }
 
     func testParseTagsSupportsASCIIAndChineseCommas() {

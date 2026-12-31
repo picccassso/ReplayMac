@@ -104,9 +104,7 @@ extension SettingsView {
                 }
             }
 
-            if AppSettings.isFeatureEnabled(.autoRecordGames) {
-                gamesSection
-            }
+            gamesSection
 
             if let launchAtLoginError {
                 Section {
@@ -206,7 +204,7 @@ extension SettingsView {
         } header: {
             Text("Clip File Names", bundle: .localization)
         } footer: {
-            Text("Applied to new clips. \"\(FilenameTemplate.tokens[0].token)\" uses the app that was in front when you saved.", bundle: .localization)
+            Text("Applied to new clips. \"{app}\" uses the frontmost app when saved, and \"{game}\" uses the detected game name.", bundle: .localization)
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
         }
@@ -216,6 +214,7 @@ extension SettingsView {
         FilenameTemplate.resolve(
             template: clipFilenameTemplate,
             appName: "Rocket League",
+            gameName: "Rocket League",
             dateFormat: clipDateFormat,
             timeFormat: clipTimeFormat
         )

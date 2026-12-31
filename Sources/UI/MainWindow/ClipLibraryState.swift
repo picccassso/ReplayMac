@@ -17,6 +17,8 @@ final class ClipLibraryState: ObservableObject {
     @Published var renameDraft = ""
     @Published var copiedFilePath: String?
     @Published var isDetailsExpanded = false
+    @Published var customGameTargets: [ClipRow]?
+    @Published var customGameDraft = ""
 
     func isSectionCollapsed(_ sectionID: String) -> Bool {
         collapsedSections.contains(sectionID)

@@ -17,6 +17,7 @@ struct ClipSection: Identifiable {
     let id: String
     let title: String
     let systemImage: String?
+    let gameBundleID: String?
     let totalBytes: Int64
     let items: [ClipSectionItem]
 
@@ -145,6 +146,11 @@ enum ClipLibraryQuery {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
                 .filter { !$0.isEmpty }
         )
+        let selectedGamesLowercased = Set(
+            options.selectedGames
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+                .filter { !$0.isEmpty }
+        )
 
         let filtered = rows.filter { row in
             if options.favoritesOnly, !row.userMetadata.isFavorite {
@@ -156,6 +162,12 @@ enum ClipLibraryQuery {
             if !selectedTagsLowercased.isEmpty {
                 let rowTags = row.userMetadata.tags.map { $0.lowercased() }
                 guard rowTags.contains(where: { selectedTagsLowercased.contains($0) }) else {
+                    return false
+                }
+            }
+            if !selectedGamesLowercased.isEmpty {
+                guard let rowGame = row.userMetadata.normalizedGameName?.lowercased(),
+                      selectedGamesLowercased.contains(rowGame) else {
                     return false
                 }
             }
@@ -190,6 +202,9 @@ enum ClipLibraryQuery {
 
         case .date:
             return dateSections(from: sorted, options: options, now: now, calendar: calendar)
+
+        case .game:
+            return gameSections(from: sorted)
 
         case .favorites:
             let favorites = sorted.filter(\.userMetadata.isFavorite)
@@ -346,6 +361,63 @@ enum ClipLibraryQuery {
         return DateBucketKey(id: "date:month:\(monthKey)", title: title, rank: 5, sortDate: monthStart)
     }
 
+    // MARK: - Game Grouping
+
+    private static func gameSections(from rows: [ClipRow]) -> [ClipSection] {
+        var displayNameByKey: [String: String] = [:]
+        var bundleIDByKey: [String: String] = [:]
+        var rowsByGameKey: [String: [ClipRow]] = [:]
+        var otherClips: [ClipRow] = []
+
+        for row in rows {
+            guard let gameName = row.userMetadata.normalizedGameName else {
+                otherClips.append(row)
+                continue
+            }
+            let key = gameName.lowercased()
+            if displayNameByKey[key] == nil {
+                displayNameByKey[key] = gameName
+            }
+            if bundleIDByKey[key] == nil,
+               let bundleID = row.userMetadata.gameBundleID,
+               !bundleID.isEmpty {
+                bundleIDByKey[key] = bundleID
+            }
+            rowsByGameKey[key, default: []].append(row)
+        }
+
+        let sortedKeys = rowsByGameKey.keys.sorted { lhs, rhs in
+            let leftName = displayNameByKey[lhs] ?? lhs
+            let rightName = displayNameByKey[rhs] ?? rhs
+            return leftName.localizedStandardCompare(rightName) == .orderedAscending
+        }
+
+        var sections: [ClipSection] = sortedKeys.compactMap { key in
+            guard let gameRows = rowsByGameKey[key], !gameRows.isEmpty else { return nil }
+            let title = displayNameByKey[key] ?? key
+            return makeSection(
+                id: "game:\(key)",
+                title: title,
+                systemImage: "gamecontroller.fill",
+                gameBundleID: bundleIDByKey[key],
+                rows: gameRows
+            )
+        }
+
+        if !otherClips.isEmpty {
+            sections.append(
+                makeSection(
+                    id: "game:__other",
+                    title: String(localized: "Other Clips", bundle: .localization),
+                    systemImage: "film.stack",
+                    rows: otherClips
+                )
+            )
+        }
+
+        return sections
+    }
+
     // MARK: - Tag Grouping
 
     private static func tagSections(from rows: [ClipRow]) -> [ClipSection] {
@@ -406,6 +478,7 @@ enum ClipLibraryQuery {
         id: String,
         title: String,
         systemImage: String?,
+        gameBundleID: String? = nil,
         rows: [ClipRow]
     ) -> ClipSection {
         let totalBytes = rows.reduce(Int64(0)) { $0 + $1.info.fileSize }
@@ -414,6 +487,7 @@ enum ClipLibraryQuery {
             id: id,
             title: title,
             systemImage: systemImage,
+            gameBundleID: gameBundleID,
             totalBytes: totalBytes,
             items: items
         )
